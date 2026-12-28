@@ -55,6 +55,11 @@ Sprites connector gateway, which attaches the credentials.
 | AgentMail / Postmark | Completion notice | Not configured (step closes as `not_run` with the reason) |
 | Exa / Tavily | Web cross-checks | Not configured |
 
+Both connected connectors are exercised end to end by the recorded run
+linked under "Verified" below: the report and prototype are generated
+through the Custom API connector, and the branch, commits, and draft PR
+are made through the GitHub connector.
+
 ## Two layers
 
 - **Public layer** (no sign-in): the live status, the latest run's log
@@ -75,18 +80,34 @@ unfinished by a stop are re-queued from the persistent disk on startup.
   idle window) the same job id showed `done` with passing tests. A
   no-hold control run froze on suspend and did not finish unattended —
   the keep-awake hold is a required mechanism, not decoration.
-- **Real end-to-end run:** text in → memory hit → real report generation
-  (755 tokens, $0.0002766) → isolated test PASS on the first attempt →
-  draft PR opened:
-  https://github.com/semjin-crom/ghostshift-sandbox/pull/1
+- **Real end-to-end run (the recorded run the public demo replays):**
+  a request to cross-check this submission against the official
+  requirements → memory hit (REAL-01, below) → real report generation →
+  a prototype that parses the official form text itself and lists the
+  one element still missing (the link to the tagged post) → isolated
+  tests PASS on the first attempt → draft PR opened, 13.8 s end to end:
+  https://github.com/semjin-crom/ghostshift-sandbox/pull/5
+- **Sleep is real, and measured.** Idle for ~30 s, the Sprite suspends.
+  An in-process freeze detector measures each suspension, and the desk
+  shows the most recent one as LAST SLEEP with its real duration (a
+  1,598.8-second suspension is on record from 2026-12-28). Nothing about
+  the sleep state is simulated in the UI.
 
 ## Repository layout
 
 - `server.py` — the whole app: one file, Python standard library only.
-- `memory_mock.json` — sample failure records used until reviewed real
-  entries are loaded. They are labelled MOCK in the data and on screen.
-  When a reviewed `memory_real.json` is placed next to the server, it
-  takes precedence automatically.
+- `memory_real.json` — the live failure memory: five real past failures
+  from the author's own project logs, selected under a written criteria
+  sheet and generalized for publication (no project names, scores, or
+  personal data). Search runs locally on the Sprite; this file takes
+  precedence whenever it is present.
+- `memory_mock.json` — labelled sample records (MOCK in the data and on
+  screen), kept only as the fallback when no real file is present.
+
+Built during the Hack-mas event window (2026-12-26 – 2027-01-01): the
+code and pipeline were written in that window. The five failure memories
+describe real incidents from before the event; that provenance is
+disclosed here and in the submission form.
 
 The PR sandbox repository (where live runs open their draft PRs) is
 https://github.com/semjin-crom/ghostshift-sandbox

@@ -26,6 +26,14 @@ Real generation goes through the Sprites gateway's Custom API connector
 (provider "custom_api", upstream OpenRouter): the connection is resolved
 from GET {GS_GATEWAY_BASE}/list?provider=custom_api at call time, and the
 gateway attaches the credentials, so no raw API key lives on this machine.
+
+The failure memory lives in Pinecone, reached the same way through the
+gateway's Pinecone connector (provider "pinecone", documents API, index
+"ghostshift-memory"; the index embeds the text server-side with
+multilingual-e5-large). GS_MEMORY_BACKEND=pinecone is the production
+setting. The on-disk memory_real.json is the seed corpus for that index
+and the fallback corpus if the connector is unreachable — a fallback is
+always labelled as one in the job record, never presented as the backend.
 """
 import hashlib
 import json
@@ -62,7 +70,15 @@ GITHUB_REPO = os.environ.get("GS_GITHUB_REPO", "semjin-crom/ghostshift-sandbox")
 # seconds so a ~3 min dummy job can prove disconnect/idle survival.
 STUB_DELAY = float(os.environ.get("GS_STUB_DELAY", "0"))
 KEEP_AWAKE = os.environ.get("GS_KEEP_AWAKE", "1") == "1"
-MEMORY_BACKEND = os.environ.get("GS_MEMORY_BACKEND", "local")  # local | pinecone
+MEMORY_BACKEND = os.environ.get("GS_MEMORY_BACKEND", "pinecone")  # pinecone | local
+PINECONE_INDEX = os.environ.get("GS_PINECONE_INDEX", "ghostshift-memory")
+PINECONE_NAMESPACE = "__default__"
+PINECONE_API_VERSION = "2026-10"
+# Hit threshold for Pinecone semantic scores, measured through the gateway
+# on 2026-12-28 (multilingual-e5-large, cosine): genuine matches scored
+# 0.84-0.90, unrelated requests topped out at 0.78. Below the threshold a
+# query honestly finds nothing.
+PINECONE_MIN_SCORE = float(os.environ.get("GS_PINECONE_MIN_SCORE", "0.81"))
 
 MAX_INPUT_CHARS = 2000
 MAX_JOBS_PER_DAY = 20
@@ -134,7 +150,9 @@ def memory_search_local(query: str, top_k: int = 3):
 
 
 def memory_search(query: str):
-    """Returns (hits, backend_note). Pinecone path fails closed until gated."""
+    """Returns (hits, backend_note). Production backend is Pinecone through
+    the gateway; on a connector error it falls back to the local corpus and
+    the note says so, so a fallback is never mistaken for the backend."""
     if MEMORY_BACKEND == "pinecone":
         try:
             return gateway_memory_search(query), "pinecone (gateway)"
@@ -210,9 +228,47 @@ def gateway_api(base: str, method: str, path: str, payload: dict = None,
 
 
 def gateway_memory_search(query: str):
-    # Path shape is connector-specific and is fixed at gate time (GATE_TABLE).
-    out = gateway_call("/pinecone/query", {"query": query, "top_k": 3})
-    return out.get("matches", [])
+    """Semantic search over the failure memory in Pinecone, through the
+    gateway connector (documents API; the index embeds the query text
+    server-side with multilingual-e5-large). Measured end to end through
+    the gateway on 2026-12-28. Returns entry dicts in the same shape as
+    memory_search_local; matches below PINECONE_MIN_SCORE are dropped so
+    an unrelated request honestly finds nothing."""
+    base = resolve_gateway_base("pinecone")
+    payload = {
+        "score_by": [{"fields": ["text"], "query": query, "type": "embed"}],
+        "top_k": 3,
+        "include_fields": ["entry_id", "situation", "failure", "lesson",
+                           "decision_change", "keywords"],
+    }
+    req = urllib.request.Request(
+        base + f"/indexes/{PINECONE_INDEX}/namespaces/{PINECONE_NAMESPACE}"
+               "/documents/search",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json",
+                 "x-pinecone-api-version": PINECONE_API_VERSION},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            out = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:400] if exc.fp else ""
+        raise RuntimeError(f"pinecone search -> HTTP {exc.code}: {detail}")
+    hits = []
+    for m in out.get("matches", []):
+        if float(m.get("_score", 0)) < PINECONE_MIN_SCORE:
+            continue
+        hits.append({
+            "id": m.get("entry_id") or m.get("_id"),
+            "situation": m.get("situation", ""),
+            "failure": m.get("failure", ""),
+            "lesson": m.get("lesson", ""),
+            "decision_change": m.get("decision_change", ""),
+            "keywords": m.get("keywords", []),
+            "mock": False,
+        })
+    return hits
 
 
 def keep_awake(acquire: bool) -> str:

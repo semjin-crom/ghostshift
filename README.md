@@ -50,15 +50,22 @@ Sprites connector gateway, which attaches the credentials.
 |---|---|---|
 | Custom API → OpenRouter (`openai/gpt-4o-mini`) | Report and prototype generation | **Connected, measured** |
 | GitHub | Branch + draft PR on the sandbox repo | **Connected, measured** |
-| Pinecone | Failure memory (semantic search) | Not configured — the memory layer runs as a local implementation on the Sprite disk instead, and can be swapped by configuration |
+| Pinecone | Failure memory (semantic search) | **Connected, measured** |
 | AssemblyAI / Deepgram | Voice transcription | Not configured (text-only for now) |
 | AgentMail / Postmark | Completion notice | Not configured (step closes as `not_run` with the reason) |
 | Exa / Tavily | Web cross-checks | Not configured |
 
-Both connected connectors are exercised end to end by the recorded run
-linked under "Verified" below: the report and prototype are generated
-through the Custom API connector, and the branch, commits, and draft PR
-are made through the GitHub connector.
+The Custom API and GitHub connectors are exercised end to end by the
+recorded run linked under "Verified" below: the report and prototype
+are generated through the Custom API connector, and the branch, commits,
+and draft PR are made through the GitHub connector. The Pinecone
+connector serves the memory step of every live run and the public
+memory search: the five failure records live in a dedicated Pinecone
+index (`ghostshift-memory`), embedded server-side by Pinecone's hosted
+model (multilingual-e5-large), and a match is only claimed above a
+measured score threshold — below it, a request honestly finds nothing.
+If the Pinecone connector is ever unreachable, the server falls back to
+the same records on disk and labels the run as a fallback.
 
 ## Two layers
 
@@ -87,6 +94,17 @@ unfinished by a stop are re-queued from the persistent disk on startup.
   one element still missing (the link to the tagged post) → isolated
   tests PASS on the first attempt → draft PR opened, 13.8 s end to end:
   https://github.com/semjin-crom/ghostshift-sandbox/pull/5
+- **Memory backend switched to Pinecone (2026-12-28).** The five
+  records were upserted into the dedicated `ghostshift-memory` index
+  through the gateway (the connector's access policy only allows
+  indexes under that name prefix), and the production service now runs
+  with `GS_MEMORY_BACKEND=pinecone`. Measured through the gateway:
+  targeted requests in English and Japanese rank the right record
+  first (cosine 0.84–0.90), unrelated requests score at most 0.78, and
+  the hit threshold sits between them at 0.81. A fresh end-to-end run
+  on the Pinecone backend — memory hit REAL-01 → real report → tests
+  PASS on the first attempt → draft PR — is
+  https://github.com/semjin-crom/ghostshift-sandbox/pull/6
 - **Sleep is real, and measured.** Idle for ~30 s, the Sprite suspends.
   An in-process freeze detector measures each suspension, and the desk
   shows the most recent one as LAST SLEEP with its real duration (a
@@ -96,13 +114,16 @@ unfinished by a stop are re-queued from the persistent disk on startup.
 ## Repository layout
 
 - `server.py` — the whole app: one file, Python standard library only.
-- `memory_real.json` — the live failure memory: five real past failures
-  from the author's own project logs, selected under a written criteria
-  sheet and generalized for publication (no project names, scores, or
-  personal data). Search runs locally on the Sprite; this file takes
-  precedence whenever it is present.
+- `memory_real.json` — the failure-memory corpus: five real past
+  failures from the author's own project logs, selected under a written
+  criteria sheet and generalized for publication (no project names,
+  scores, or personal data). `pinecone_seed.py` loads these records
+  into the Pinecone index that serves live search; the file is also the
+  fallback corpus if the connector is unreachable.
+- `pinecone_seed.py` — idempotent upsert of `memory_real.json` into the
+  Pinecone index, run inside the Sprite through the gateway.
 - `memory_mock.json` — labelled sample records (MOCK in the data and on
-  screen), kept only as the fallback when no real file is present.
+  screen), used only when no real corpus is present.
 
 Built during the Hack-mas event window (2026-12-26 – 2027-01-01): the
 code and pipeline were written in that window. The five failure memories

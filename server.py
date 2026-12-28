@@ -102,17 +102,32 @@ def tokenize(text: str):
     return toks
 
 
+# English function words carry no signal for matching; with real (English)
+# entries they made every query "hit" on a/the alone and broke the honest
+# no-match path. They are excluded from the overlap count (keyword hits are
+# unaffected), and a hit needs a score of at least 2 so a single stray
+# content word cannot claim a match either.
+STOPWORDS = frozenset("""
+a an the and or of to in on for with without from by at as is was were are be
+been it its this that these those i you he she we they me him her us them my
+your his their our mine yours ours theirs do does did not no if then than so
+such can could will would should just about over under after before when
+while which who whom what how all any each one two s t
+""".split())
+
+
 def memory_search_local(query: str, top_k: int = 3):
     entries, _ = load_memory_entries()
-    q = tokenize(query)
+    q = [t for t in tokenize(query) if t not in STOPWORDS]
     scored = []
     for e in entries:
-        hay = tokenize(" ".join([e.get("situation", ""), e.get("failure", ""),
+        hay = [t for t in tokenize(" ".join([e.get("situation", ""), e.get("failure", ""),
                                   e.get("lesson", ""), " ".join(e.get("keywords", []))]))
+               if t not in STOPWORDS]
         overlap = sum(1 for t in set(q) if t in hay)
         kw_hit = sum(1 for k in e.get("keywords", []) if k.lower() in query.lower())
         score = overlap + 3 * kw_hit
-        if score > 0:
+        if score >= 2:
             scored.append((score, e))
     scored.sort(key=lambda x: -x[0])
     return [e for _, e in scored[:top_k]]
@@ -1186,17 +1201,17 @@ body[data-state="returning"] .fadable{opacity:.28}
   var STATUS_WORD = {waiting:'waiting', running:'running', done:'done',
     failed:'failed', not_run:'not run'};
   var PRESETS = [
-    {key:'A', title:'CSV summary script',
-     sub:'A small delivery — a past failure is on file for this kind of work',
-     text:"Aggregate this week's sales CSV into a summary table, and deliver the script."},
-    {key:'B', title:'Deadline form submission',
-     sub:'A Japanese note — a past failure is on file for this kind of work',
-     text:'締切直前の提出フォーム送信を代行して。必須欄の確認を先に済ませてから送って。'},
+    {key:'A', title:'Submission requirements check',
+     sub:'A past failure is on file for this kind of work',
+     text:'Check the official submission requirements for this contest and list everything I need to prepare before the deadline.'},
+    {key:'B', title:'Delivered demo video check',
+     sub:'A past failure is on file for this kind of work',
+     text:'A demo video was just delivered for my submission. Check it and write the delivery note.'},
     {key:'C', title:'Meeting room booking',
      sub:'Nothing on file — the honest no-match path',
      text:'Book a meeting room for tomorrow afternoon and draft the agenda.'}
   ];
-  var CHIPS = ['csv 集計', '提出フォーム 締切', '長時間ジョブ 見張り'];
+  var CHIPS = ['提出 要件 フォーム', '納品 検収 動画', 'リーク 検証 エンコーディング'];
 
   var latestJob = null, spriteInfoData = null, countersData = null;
   var es = null, tickTimer = null, returnTimers = [], replayTimers = [];

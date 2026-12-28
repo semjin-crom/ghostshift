@@ -666,742 +666,1177 @@ def latest_job():
 
 
 # -------------------------------------------------------------------- UI ---
-PAGE = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+PAGE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GhostShift — night desk</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>GhostShift — Night Desk</title>
 <style>
- :root{
-  --bg:#0a0f1e; --bg-sleep:#070b14; --bg-work:#12192c;
-  --panel:#131a2e; --ink:#d8dce6; --meta:#8b96b0;
-  --amber:#e8a33d; --red:#c8453c; --red-text:#e0655c; --red-wash:rgba(200,69,60,.10);
-  --green:#3f9e7a; --green-text:#4cb894; --line:#232c47;
-  --focus:#8b96b0;
- }
- *{box-sizing:border-box}
- html{scroll-behavior:smooth}
- body{margin:0;background-color:var(--bg);color:var(--ink);
-  font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;
-  transition:background-color .6s ease-out}
- body[data-state="sleeping"]{background-color:var(--bg-sleep);--focus:#8b96b0}
- body[data-state="woke"]{background-color:var(--bg-work);--focus:var(--amber)}
- body[data-state="working"]{background-color:var(--bg-work);--focus:var(--amber)}
- body[data-state="done"]{background-color:var(--bg-work);--focus:var(--amber)}
- body[data-state="failed"]{background-color:var(--bg-work);--focus:var(--amber)}
- body[data-state="returning"]{background-color:var(--bg-sleep);--focus:#8b96b0}
- .mono{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-  font-variant-numeric:tabular-nums}
- :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
- a{color:var(--ink);text-underline-offset:3px}
- /* ---------- header ---------- */
- .topbar{position:sticky;top:0;z-index:20;height:52px;
-  display:flex;align-items:center;gap:14px;padding:0 16px;
-  background-color:var(--bg);border-bottom:1px solid var(--line);
-  transition:background-color .6s ease-out}
- body[data-state="sleeping"] .topbar,body[data-state="returning"] .topbar{background-color:var(--bg-sleep)}
- body[data-state="woke"] .topbar,body[data-state="working"] .topbar,
- body[data-state="done"] .topbar,body[data-state="failed"] .topbar{background-color:var(--bg-work)}
- .brand{color:var(--ink);text-decoration:none;font-size:15px;font-weight:600;letter-spacing:.04em;white-space:nowrap;flex:none}
- .brand .sub{color:var(--meta);font-weight:400;font-size:12px;margin-left:8px;letter-spacing:0}
- .badge{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:12px;
-  color:var(--meta);border:1px solid var(--line);border-radius:2px;padding:3px 8px;white-space:nowrap;flex:none}
- .topbar nav{display:flex;gap:20px;margin-left:auto;min-width:0}
- .topbar nav a{color:var(--meta);text-decoration:none;font-size:13px;white-space:nowrap;flex:none}
- @media(max-width:640px){
-  .topbar{gap:10px;padding:0 12px}
-  .brand .sub{display:none}
-  .topbar nav{flex:1 1 auto;overflow-x:auto;flex-wrap:nowrap;gap:16px;
-   scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .topbar nav::-webkit-scrollbar{display:none}
- }
- @media(hover:hover){.topbar nav a:hover{color:var(--ink)}}
- .chip{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);flex:none;
-  font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:nowrap}
- .lamp{width:8px;height:8px;border-radius:50%;flex:none;
-  border:1.5px solid #4d5873;background:transparent;
-  transition:background-color 1.2s ease,border-color .6s ease}
- body[data-state="woke"] .lamp,body[data-state="working"] .lamp{background:var(--amber);border-color:var(--amber)}
- body[data-state="done"] .lamp{background:var(--green);border-color:var(--green)}
- body[data-state="failed"] .lamp{background:var(--red);border-color:var(--red)}
- /* ---------- layout ---------- */
- main{max-width:1040px;margin:0 auto;padding:28px 16px 64px}
- @media(min-width:720px){main{padding:36px 32px 72px}}
- section{scroll-margin-top:68px;margin-top:48px}
- @media(min-width:720px){section{margin-top:64px}}
- section:first-child{margin-top:8px}
- #failure-slot{margin-top:24px}
- .sec-h{font-size:13px;font-weight:600;color:var(--meta);margin:0 0 14px}
- .fadable{transition:opacity .6s ease-out}
- body.ret-1 .fadable{opacity:.72}
- body.ret-2 .fadable{opacity:.45}
- /* ---------- desk ---------- */
- #desk{position:relative;max-width:720px;padding-left:20px;
-  border-left:3px solid transparent;transition:border-color .6s ease-out}
- #desk::before{content:"";position:absolute;left:-23px;right:-20px;top:-12px;height:190px;
-  background:radial-gradient(ellipse 65% 90% at 50% 0%,rgba(232,163,61,.08),transparent 72%);
-  opacity:0;transition:opacity .6s ease-out;pointer-events:none}
- body[data-state="woke"] #desk,body[data-state="working"] #desk{border-left-color:var(--amber)}
- body[data-state="woke"] #desk::before,body[data-state="working"] #desk::before{opacity:1}
- body[data-state="done"] #desk::before{
-  background:radial-gradient(ellipse 55% 80% at 50% 0%,rgba(59,156,121,.07),transparent 70%);opacity:1}
- .tagline{font-size:16px;line-height:1.55;color:var(--ink);max-width:38rem;margin:0 0 20px}
- .state-row{display:flex;align-items:center;gap:12px;min-height:44px}
- #state-word{font-size:32px;font-weight:600;line-height:1.15;margin:0;color:var(--meta);
-  transition:color .6s ease-out,opacity .3s ease-out}
- body[data-state="woke"] #state-word,body[data-state="working"] #state-word{color:var(--amber)}
- body[data-state="done"] #state-word{color:var(--green)}
- body[data-state="failed"] #state-word{color:var(--red-text)}
- body[data-state="returning"] #state-word{color:var(--ink)}
- #state-sub{font-size:13px;color:var(--meta);margin-top:8px;min-height:20px}
- #state-note{font-size:15px;line-height:1.6;color:var(--ink);margin:8px 0 0;max-width:38rem}
- /* ---------- action slot ---------- */
- #action{max-width:720px}
- .slot-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
- .slot-note{font-size:13px;color:var(--meta)}
- .btn{background:#1a243d;border:1px solid #334366;color:var(--ink);border-radius:6px;
-  padding:12px 20px;min-height:44px;font-size:15px;font-weight:500;cursor:pointer;
-  font-family:inherit;transition:transform .15s ease-out,background-color .2s ease-out}
- @media(hover:hover){.btn:hover{background:#223050}}
- .btn:active:not(:disabled){transform:scale(.96)}
- .btn:disabled{opacity:.55;cursor:default}
- .quota{font-size:13px;color:var(--meta);margin:0 0 12px}
- .preset{display:block;width:100%;text-align:left;background:transparent;
-  border:1px solid var(--line);border-radius:4px;padding:12px 16px;min-height:48px;
-  margin:8px 0;cursor:pointer;color:var(--ink);font-family:inherit;
-  transition:transform .15s ease-out,border-color .2s ease-out}
- .preset .p-title{font-size:15px;font-weight:500;display:block}
- .preset .p-sub{font-size:13px;color:var(--meta);display:block;margin-top:2px}
- @media(hover:hover){.preset:hover{border-color:#334366}}
- .preset:active:not(:disabled){transform:scale(.99)}
- .preset:disabled{opacity:.55;cursor:default}
- .preset.running{border-color:var(--ink)}
- details.own{margin-top:14px}
- details.own summary{font-size:13px;color:var(--meta);cursor:pointer;padding:6px 0}
- textarea,input[type="text"]{width:100%;background:#0d1326;color:var(--ink);
-  border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:16px;font-family:inherit}
- .err-line{font-size:13px;color:var(--red-text);margin-top:10px;display:none}
- .back-link{font-size:13px;color:var(--meta)}
- /* ---------- failure component ---------- */
- #failure-slot{max-width:720px}
- .failure{border:1.5px solid var(--red);background:var(--red-wash);border-radius:4px;padding:24px}
- .failure.appear{animation:fIn .3s ease-out 1}
- @keyframes fIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
- .f-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:14px}
- .f-head .f-kind{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-  font-size:12px;letter-spacing:.06em;color:var(--red-text)}
- .f-head .f-id{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-  font-size:12px;color:var(--meta)}
- .f-label{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-  font-size:12px;letter-spacing:.06em;color:var(--meta);margin:0 0 6px}
- .f-label.red{color:var(--red-text)}
- .f-fail{font-size:15px;line-height:1.6;margin:0}
- .f-lesson{font-size:15px;line-height:1.6;color:var(--meta);margin:0}
- .f-block{margin-top:16px}
- .f-block:first-of-type{margin-top:0}
- .failure hr{border:none;border-top:1px solid rgba(200,69,60,.45);margin:20px 0 16px}
- .f-decision{font-size:21px;font-weight:600;line-height:1.45;margin:0;max-width:28rem}
- @media(min-width:720px){.f-decision{font-size:24px}}
- .f-more{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-  font-size:13px;color:var(--meta);margin-top:14px}
- .none-line{font-size:16px;line-height:1.5;color:var(--meta);margin:0;max-width:720px}
- .memory-hit{border:1px solid var(--line);background:var(--panel);border-radius:4px;
-  padding:20px 24px;margin-top:14px}
- .memory-hit .f-decision{font-size:17px}
- /* ---------- steps ---------- */
- .steps{list-style:none;margin:0;padding:0;max-width:720px}
- .steps li{padding:10px 0 10px 12px;border-bottom:1px solid var(--line);
-  display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
- .steps li:last-child{border-bottom:none}
- .steps li.s-running{box-shadow:inset 2px 0 0 var(--amber)}
- .step-name{font-weight:500;min-width:128px;font-size:15px}
- .step-status{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:13px}
- .step-note{flex-basis:100%;font-size:13px;color:var(--meta);line-height:1.5}
- .steps li.s-done{color:var(--meta)}
- .steps li.s-done .step-name{color:var(--meta);font-weight:400}
- .steps li.s-waiting{color:var(--meta);opacity:.7}
- .steps li.s-waiting .step-name{font-weight:400}
- .steps li.s-not_run{color:var(--meta)}
- .steps li.s-not_run .step-name{font-weight:400}
- .steps li.s-running .step-status{color:var(--amber)}
- .steps li.s-failed .step-status{color:var(--red-text)}
- .notify-line{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-  font-size:13px;color:var(--meta);margin-top:14px}
- /* ---------- report ---------- */
- #report{font-size:15px;line-height:1.65;max-width:42rem;white-space:pre-wrap;margin:0}
- .report-meta{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
- .pass{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:12px;
-  color:var(--green-text);border:1px solid var(--green);border-radius:2px;padding:3px 8px}
- .report-meta a{font-size:15px}
- /* ---------- memory ---------- */
- .mem-row{display:flex;gap:10px;flex-wrap:wrap}
- .mem-row input{flex:1 1 260px}
- .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
- .chip-btn{background:#1a243d;border:1px solid #334366;color:var(--ink);border-radius:6px;
-  padding:8px 14px;min-height:40px;font-size:13px;cursor:pointer;font-family:inherit;
-  transition:transform .15s ease-out,background-color .2s ease-out}
- @media(hover:hover){.chip-btn:hover{background:#223050}}
- .chip-btn:active:not(:disabled){transform:scale(.96)}
- .chip-btn:disabled{opacity:.55;cursor:default}
- /* ---------- how ---------- */
- .how-list{list-style:none;margin:0;padding:0;max-width:42rem}
- .how-list li{padding:16px 0;border-bottom:1px solid var(--line)}
- .how-list li:last-child{border-bottom:none}
- .how-list .h-title{font-size:18px;font-weight:500;line-height:1.4;display:block}
- .how-list .h-body{font-size:15px;line-height:1.6;display:block;margin-top:4px}
- .layer-cards{display:grid;grid-template-columns:1fr;gap:14px;margin-top:28px;max-width:880px}
- @media(min-width:720px){.layer-cards{grid-template-columns:1fr 1fr}}
- .layer-card{background:var(--panel);border-radius:4px;padding:20px 24px}
- .layer-card .lc-title{font-size:15px;font-weight:600;margin:0 0 6px}
- .layer-card p{font-size:14px;line-height:1.6;color:var(--meta);margin:0}
- .why{list-style:none;margin:28px 0 0;padding:0;max-width:42rem}
- .why li{font-size:15px;line-height:1.6;padding:8px 0;border-bottom:1px solid var(--line)}
- .why li:last-child{border-bottom:none}
- .why b{font-weight:600}
- footer{max-width:1040px;margin:0 auto;padding:0 16px 40px}
- @media(min-width:720px){footer{padding:0 32px 48px}}
- footer a{font-size:14px}
- @media(prefers-reduced-motion:reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}
+/* ---------- fonts (deployed next to server.py first, Fontshare CDN fallback) ---------- */
+@font-face{font-family:'Satoshi';src:url('/fonts/Satoshi-400.woff2') format('woff2'),url('https://cdn.fontshare.com/wf/TTX2Z3BF3P6Y5BQT3IV2VNOK6FL22KUT/7QYRJOI3JIMYHGY6CH7SOIFRQLZOLNJ6/KFIAZD4RUMEZIYV6FQ3T3GP5PDBDB6JY.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Satoshi';src:url('/fonts/Satoshi-500.woff2') format('woff2'),url('https://cdn.fontshare.com/wf/P2LQKHE6KA6ZP4AAGN72KDWMHH6ZH3TA/ZC32TK2P7FPS5GFTL46EU6KQJA24ZYDB/7AHDUZ4A7LFLVFUIFSARGIWCRQJHISQP.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Satoshi';src:url('/fonts/Satoshi-700.woff2') format('woff2'),url('https://cdn.fontshare.com/wf/LAFFD4SDUCDVQEXFPDC7C53EQ4ZELWQI/PXCT3G6LO6ICM5I3NTYENYPWJAECAWDD/GHM6WVH6MILNYOOCXHXB5GTSGNTMGXZR.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Satoshi';src:url('/fonts/Satoshi-900.woff2') format('woff2'),url('https://cdn.fontshare.com/wf/NHPGVFYUXYXE33DZ75OIT4JFGHITX5PE/PSUTMASCDJTVPERDYJZPN23BVUFUCQIF/J64QX5IPOHK56I2KYUNBQ5M2XWZEYKYX.woff2') format('woff2');font-weight:900;font-display:swap}
+@font-face{font-family:'Clash Display';src:url('/fonts/ClashDisplay-500.woff2') format('woff2'),url('https://cdn.fontshare.com/wf/2GQIT54GKQY3JRFTSHS4ARTRNRQISSAA/3CIP5EBHRRHE5FVQU3VFROPUERNDSTDF/JTSL5QESUXATU47LCPUNHZQBDDIWDOSW.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Clash Display';src:url('/fonts/ClashDisplay-600.woff2') format('woff2'),url('https://cdn.fontshare.com/wf/FPDAZ2S6SW4QMSRIIKNNGTPM6VIXYMKO/5HNPQ453FRLIQWV2FNOBUU3FKTDZQVSG/Z3MGHFHX6DCTLQ55LJYRJ5MDCZPMFZU6.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Clash Display';src:url('/fonts/ClashDisplay-700.woff2') format('woff2'),url('https://cdn.fontshare.com/wf/BFBSY7LX5W2U2EROCLVVTQP4VS7S4PC3/IIUX4FGTMD2LK2VWD3RVTAS4SSMUN7B5/53RZKGODFYDW3QHTIL7IPOWTBCSUEZK7.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url('/fonts/JetBrainsMono.woff2') format('woff2');font-weight:400 700;font-display:swap}
+
+/* ---------- tokens ---------- */
+:root{
+  --bg-sleep:#05080f;
+  --bg-work:#0d1526;
+  --bg-done:#0b1a1c;
+  --inset:#070c16;
+  --ink:#eef1f6;
+  --sub:#aeb9cc;
+  --amber:#f2b04a;
+  --green:#5fd68b;
+  --red:#e0655c;
+  --paper:#f2e9d8;
+  --paper-edge:#e7dcc2;
+  --paper-ink:#221d15;
+  --paper-sub:#5d5342;
+  --paper-red:#b3261e;
+  --line:rgba(174,185,204,.16);
+  --line-strong:rgba(174,185,204,.30);
+  --fd:'Clash Display','Satoshi',system-ui,sans-serif;
+  --fs:'Satoshi',system-ui,-apple-system,'Segoe UI','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;
+  --fm:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--fs);
+  font-size:16px;line-height:1.6;
+  color:var(--ink);
+  background:var(--bg-sleep);
+  transition:background-color 900ms ease-out;
+  -webkit-font-smoothing:antialiased;
+}
+body[data-state="woke"]{background:var(--bg-work)}
+body[data-state="working"]{background:var(--bg-work)}
+body[data-state="failed"]{background:var(--bg-work)}
+body[data-state="done"]{background:var(--bg-done)}
+body[data-state="returning"]{background:var(--bg-sleep)}
+::selection{background:rgba(242,176,74,.35)}
+a{color:var(--ink)}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:2px}
+button{font-family:inherit;cursor:pointer}
+button:not(:disabled):active{transform:scale(.96)}
+button{transition:transform 150ms ease-out,background-color 150ms ease-out,border-color 150ms ease-out}
+button:disabled{cursor:default;opacity:.45}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+.mono{font-family:var(--fm)}
+
+/* ---------- header ---------- */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:color-mix(in srgb, var(--bg-sleep) 88%, transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+body[data-state="working"] .topbar,body[data-state="woke"] .topbar,body[data-state="failed"] .topbar{background:color-mix(in srgb, var(--bg-work) 88%, transparent)}
+body[data-state="done"] .topbar{background:color-mix(in srgb, var(--bg-done) 88%, transparent)}
+.topbar-in{max-width:1040px;margin:0 auto;padding:0 24px;height:60px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:baseline;gap:10px;text-decoration:none;flex:none}
+.brand-name{font-family:var(--fd);font-weight:600;font-size:21px;letter-spacing:.01em;color:var(--ink)}
+.brand-sub{font-family:var(--fm);font-size:13px;letter-spacing:.18em;color:var(--sub)}
+.nav{display:flex;gap:26px;margin-left:auto}
+.nav a{color:var(--sub);text-decoration:none;font-size:15px;font-weight:500;padding:6px 2px;white-space:nowrap}
+.nav a[aria-current]{color:var(--ink);box-shadow:0 1.5px 0 var(--ink)}
+@media (hover:hover){.nav a:hover{color:var(--ink)}}
+.chip{flex:none;margin-left:6px;display:flex;align-items:center;gap:9px;font-family:var(--fm);font-size:13px;color:var(--ink)}
+.lamp{width:9px;height:9px;border-radius:50%;background:var(--sub);flex:none;transition:background-color 600ms ease-out}
+body[data-state="woke"] .lamp,body[data-state="working"] .lamp{background:var(--amber)}
+body[data-state="done"] .lamp{background:var(--green)}
+body[data-state="failed"] .lamp{background:var(--red)}
+section{scroll-margin-top:84px}
+
+/* ---------- hero / the night arc ---------- */
+.hero{padding:26px 0 8px;position:relative}
+.lightfield{
+  position:absolute;inset:-40px -10% auto;height:480px;pointer-events:none;
+  background:radial-gradient(58% 62% at 50% 0%,rgba(242,176,74,.13),rgba(242,176,74,0) 70%);
+  opacity:0;transition:opacity 1200ms ease-out;
+}
+body[data-state="woke"] .lightfield,body[data-state="working"] .lightfield{opacity:1}
+body[data-state="done"] .lightfield{opacity:.3}
+.arc-wrap{position:relative}
+.arc-wrap svg{display:block;width:100%;height:auto;overflow:visible}
+.arc-ends{display:flex;justify-content:space-between;font-family:var(--fm);font-size:13px;color:var(--sub);margin-top:2px}
+.layerline{display:flex;align-items:center;gap:14px;margin-top:34px;flex-wrap:wrap}
+.badge{font-family:var(--fm);font-size:13px;letter-spacing:.14em;color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;padding:4px 9px}
+.layerline-note{font-size:15px;color:var(--sub)}
+.stateword{
+  font-family:var(--fd);font-weight:600;
+  font-size:clamp(58px,10.5vw,98px);line-height:1.02;letter-spacing:-.01em;
+  margin-top:18px;color:var(--ink);
+  transition:color 600ms ease-out,opacity 300ms ease-out;
+}
+body[data-state="woke"] .stateword,body[data-state="working"] .stateword{color:var(--amber)}
+body[data-state="done"] .stateword{color:var(--green)}
+body[data-state="failed"] .stateword{color:var(--red)}
+.stateword.swap{opacity:0}
+.statesub{font-size:19px;line-height:1.55;color:var(--ink);max-width:56ch;margin-top:14px}
+.tagline{font-size:17px;line-height:1.65;color:var(--sub);max-width:62ch;margin-top:10px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 72px;margin-top:40px;align-items:start}
+.note-label{font-family:var(--fm);font-size:13px;letter-spacing:.16em;color:var(--sub)}
+.note-quote{font-size:21px;line-height:1.5;font-weight:500;color:var(--ink);max-width:30ch;margin-top:10px}
+.gauges{display:flex;gap:52px}
+.gauge dt{font-family:var(--fm);font-size:13px;letter-spacing:.16em;color:var(--sub)}
+.gauge dd{font-family:var(--fm);font-weight:500;font-size:31px;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--ink);margin-top:4px}
+.gauge dd.hot{color:var(--amber)}
+
+/* ---------- generic section furniture ---------- */
+.sect{margin-top:88px}
+.sect-head{display:flex;align-items:baseline;gap:16px;margin-bottom:28px}
+.sect-label{font-family:var(--fm);font-size:13px;letter-spacing:.18em;color:var(--ink);white-space:nowrap}
+.sect-note{font-size:15px;color:var(--sub)}
+.sect-rule{flex:1;height:1px;background:var(--line);align-self:center}
+
+/* ---------- slot ---------- */
+.slot{margin-top:56px}
+.replay-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.btn{
+  min-height:48px;padding:12px 22px;border-radius:6px;
+  border:1px solid var(--line-strong);background:rgba(238,241,246,.05);
+  color:var(--ink);font-size:16px;font-weight:600;
+}
+@media (hover:hover){.btn:hover{background:rgba(238,241,246,.1)}}
+.replay-cap{font-size:15px;color:var(--sub)}
+.presets{display:grid;gap:12px}
+.preset{
+  display:flex;align-items:center;gap:18px;text-align:left;width:100%;
+  min-height:64px;padding:14px 20px;border-radius:6px;
+  border:1px solid var(--line);background:transparent;color:var(--ink);
+}
+@media (hover:hover){.preset:hover{border-color:var(--sub)}}
+.preset.running{border-color:var(--ink)}
+.preset-key{font-family:var(--fm);font-size:14px;color:var(--sub);border:1px solid var(--line-strong);border-radius:2px;width:30px;height:30px;display:grid;place-items:center;flex:none}
+.preset-main{flex:1;min-width:0}
+.preset-title{display:block;font-size:17px;font-weight:700}
+.preset-desc{display:block;font-size:15px;color:var(--sub)}
+.quota{display:flex;gap:56px;flex-wrap:wrap;margin-bottom:24px}
+.quota-num{font-family:var(--fm);font-size:26px;font-weight:500;font-variant-numeric:tabular-nums}
+.quota-num small{font-size:16px;color:var(--sub)}
+.quota-label{font-family:var(--fm);font-size:13px;letter-spacing:.16em;color:var(--sub);margin-top:2px}
+.meter{height:3px;background:rgba(174,185,204,.18);border-radius:2px;margin-top:8px;width:190px}
+.meter i{display:block;height:100%;background:var(--ink);border-radius:2px}
+.freenote{margin-top:18px}
+.freenote summary{font-size:15px;color:var(--sub);cursor:pointer;min-height:44px;display:flex;align-items:center}
+.freenote textarea{
+  width:100%;min-height:88px;margin-top:6px;padding:14px 16px;border-radius:6px;
+  border:1px solid var(--line-strong);background:var(--inset);color:var(--ink);
+  font-family:var(--fs);font-size:16px;line-height:1.6;resize:vertical;
+}
+.freenote .btn{margin-top:12px}
+.back-link{font-size:15px;color:var(--sub)}
+.err-line{font-size:15px;color:var(--red);margin-top:12px;display:none}
+.hidden{display:none !important}
+
+/* ---------- the incident report (paper) ---------- */
+.paper-zone{margin-top:64px}
+.paper{
+  position:relative;max-width:760px;
+  background:linear-gradient(180deg,var(--paper),var(--paper-edge));
+  color:var(--paper-ink);border-radius:3px;
+  transform:rotate(-.4deg);
+  box-shadow:0 1px 0 rgba(0,0,0,.45),0 30px 60px -18px rgba(0,0,0,.6);
+  padding:34px 44px 38px 64px;
+}
+.paper::before{ /* punched holes */
+  content:"";position:absolute;left:20px;top:0;bottom:0;width:14px;
+  background:
+    radial-gradient(circle 6px at 7px 74px, #0a0f1c 6px, rgba(0,0,0,.28) 7px, transparent 8px),
+    radial-gradient(circle 6px at 7px calc(100% - 74px), #0a0f1c 6px, rgba(0,0,0,.28) 7px, transparent 8px);
+}
+.paper::after{ /* red margin line of the report form */
+  content:"";position:absolute;left:46px;top:0;bottom:0;width:1px;background:rgba(179,38,30,.32);
+}
+.paper-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.paper-kicker{font-family:var(--fm);font-weight:700;font-size:13px;letter-spacing:.15em;color:var(--paper-red);min-width:0}
+.paper-id{font-family:var(--fm);font-size:13px;color:var(--paper-sub);white-space:nowrap}
+.paper-rule{height:2px;background:var(--paper-ink);opacity:.85;margin:14px 0 22px}
+.paper h3{font-family:var(--fm);font-weight:500;font-size:13px;letter-spacing:.15em;color:var(--paper-sub);margin-bottom:8px}
+.paper h3.red{color:var(--paper-red);font-weight:700}
+.paper-body{font-size:17px;line-height:1.65;max-width:58ch}
+.paper-sect{margin-top:20px}
+.paper-decision{
+  font-family:var(--fd);font-weight:600;font-size:27px;line-height:1.32;letter-spacing:.002em;max-width:24ch;
+}
+.paper-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-top:26px}
+.paper-more{font-size:14.5px;color:var(--paper-sub)}
+.stamp{
+  flex:none;font-family:var(--fm);font-weight:700;font-size:14px;letter-spacing:.22em;color:var(--paper-red);
+  border:2.5px solid var(--paper-red);border-radius:3px;padding:7px 12px 6px;
+  transform:rotate(-7deg);opacity:.85;
+}
+.paper.enter{animation:paperIn 380ms cubic-bezier(.2,0,0,1) both}
+@keyframes paperIn{from{opacity:0;transform:rotate(-.4deg) translateY(14px) scale(.985)}to{opacity:1;transform:rotate(-.4deg) translateY(0) scale(1)}}
+.none-line{font-size:16.5px;color:var(--sub);border:1px dashed var(--line-strong);border-radius:6px;padding:20px 22px;max-width:760px}
+
+/* ---------- shift log + report ---------- */
+.log-cols{display:grid;grid-template-columns:1fr 1fr;gap:24px 64px;align-items:start}
+.logrow{
+  display:grid;grid-template-columns:52px 18px minmax(0,1fr) auto;gap:14px;align-items:baseline;
+  padding:15px 0;border-bottom:1px solid var(--line);
+}
+.logrow:first-child{padding-top:2px}
+.log-time{font-family:var(--fm);font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
+.log-sym{font-family:var(--fm);font-size:15px;color:var(--sub);text-align:center}
+.log-name{font-size:17px;font-weight:500}
+.log-note{display:block;font-size:15.5px;color:var(--sub);line-height:1.55;margin-top:2px}
+.log-status{font-family:var(--fm);font-size:13px;color:var(--sub);white-space:nowrap}
+.logrow[data-run="running"] .log-name{font-weight:700}
+.logrow[data-run="running"] .log-sym{color:var(--amber)}
+.logrow[data-run="running"] .log-status{color:var(--amber)}
+.logrow[data-run="done"] .log-sym{color:var(--green)}
+.logrow[data-run="failed"] .log-sym,.logrow[data-run="failed"] .log-status{color:var(--red)}
+.notify-line{font-family:var(--fm);font-size:13.5px;color:var(--sub);padding-top:16px}
+.report-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pass-chip{font-family:var(--fm);font-size:13px;letter-spacing:.12em;color:var(--green);border:1px solid var(--green);border-radius:2px;padding:4px 9px}
+.pass-chip.fail{color:var(--red);border-color:var(--red)}
+.pr-link{font-size:16.5px;font-weight:700;text-underline-offset:4px}
+.report-when{font-family:var(--fm);font-size:13px;color:var(--sub)}
+.report-body{font-size:16.5px;line-height:1.7;max-width:60ch;margin-top:16px}
+.report-body.sub{color:var(--sub)}
+.testlog{
+  margin-top:20px;background:var(--inset);border-radius:6px;padding:16px 18px;
+  font-family:var(--fm);font-size:13.5px;line-height:1.75;color:var(--sub);white-space:pre-wrap;
+}
+.testlog .ok{color:var(--green)}
+.testlog .bad{color:var(--red)}
+
+/* ---------- memory search ---------- */
+.mem-count{font-size:16px;color:var(--sub);margin-bottom:18px}
+.mem-form{display:flex;gap:12px;flex-wrap:wrap}
+.mem-input{
+  flex:1;min-width:220px;min-height:52px;padding:12px 16px;border-radius:6px;
+  border:1px solid var(--line-strong);background:var(--inset);color:var(--ink);
+  font-family:var(--fs);font-size:16.5px;
+}
+.mem-input::placeholder{color:var(--sub)}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.chipbtn{
+  min-height:44px;padding:10px 16px;border-radius:999px;
+  border:1px solid var(--line-strong);background:transparent;color:var(--ink);font-size:15px;
+}
+@media (hover:hover){.chipbtn:hover{border-color:var(--sub)}}
+.mem-results{margin-top:30px}
+.mem-none{font-size:16.5px;color:var(--sub);border:1px dashed var(--line-strong);border-radius:6px;padding:20px 22px}
+.mem-rest{display:grid;gap:0;margin-top:8px}
+.mem-row{padding:16px 0;border-bottom:1px solid var(--line)}
+.mem-row-title{font-size:16.5px;font-weight:700}
+.mem-row-title .mono{font-size:13px;color:var(--sub);font-weight:400;margin-left:10px}
+.mem-row p{font-size:15.5px;color:var(--sub);line-height:1.6;max-width:64ch;margin-top:3px}
+
+/* ---------- how it works ---------- */
+.steps{display:grid;gap:0}
+.step{display:grid;grid-template-columns:84px minmax(0,1fr);gap:20px;padding:26px 0;border-bottom:1px solid var(--line);align-items:start}
+.step:first-child{padding-top:4px}
+.step-num{font-family:var(--fd);font-weight:500;font-size:46px;line-height:1;color:var(--ink)}
+.step h3{font-size:20px;font-weight:700}
+.step p{font-size:16px;line-height:1.65;color:var(--sub);max-width:56ch;margin-top:5px}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:24px 64px;margin-top:44px}
+.layer h3{font-size:18px;font-weight:700;border-top:2px solid var(--line-strong);padding-top:16px}
+.layer p{font-size:16px;line-height:1.65;color:var(--sub);max-width:52ch;margin-top:7px}
+.why{margin-top:44px}
+.why-row{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;padding:15px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.why-row dt{font-size:17px;font-weight:700}
+.why-row dd{font-size:16px;line-height:1.65;color:var(--sub);max-width:62ch}
+
+/* ---------- footer ---------- */
+footer{margin-top:96px;border-top:1px solid var(--line);padding:26px 0 40px}
+.foot-in{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:baseline}
+.foot-note{font-family:var(--fm);font-size:13px;color:var(--sub)}
+.totop{font-size:15px;font-weight:600;text-underline-offset:4px}
+
+/* ---------- returning: staged dimming ---------- */
+.fadable{transition:opacity 600ms ease-out}
+body[data-state="returning"] .fadable{opacity:.28}
+
+/* ---------- responsive ---------- */
+@media (max-width:900px){
+  .log-cols{grid-template-columns:1fr}
+  .layers{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:0 18px}
+  .topbar-in{padding:0 18px;height:auto;flex-wrap:wrap;gap:4px 18px;padding-top:10px;padding-bottom:10px}
+  .nav{order:3;width:100%;margin-left:0;gap:22px;padding-bottom:2px}
+  /* mobile nav: drop Report / How it works so no link is ever cut mid-word;
+     both sections stay reachable by scrolling (Desk / Log / Memory remain). */
+  .nav a[href="#report"],.nav a[href="#how"]{display:none}
+  .chip{margin-left:auto}
+  section{scroll-margin-top:118px}
+  .hero{padding-top:14px}
+  .hero-grid{grid-template-columns:1fr;gap:28px}
+  .gauges{gap:34px;flex-wrap:wrap}
+  .gauge dd{font-size:27px}
+  .paper{padding:28px 22px 30px 44px;transform:rotate(-.3deg)}
+  .paper::before{left:10px}
+  .paper::after{left:30px}
+  .paper-decision{font-size:24px}
+  .step{grid-template-columns:56px minmax(0,1fr)}
+  .step-num{font-size:36px}
+  .why-row{grid-template-columns:1fr;gap:4px}
+  .logrow{grid-template-columns:44px 14px minmax(0,1fr) auto;gap:10px}
+  .sect{margin-top:72px}
+}
+@media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
- }
-</style></head><body data-state="sleeping">
+  *,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}
+}
+</style>
+</head>
+<body data-state="sleeping">
 <header class="topbar">
-<a class="brand" href="#top">GhostShift<span class="sub mono">night desk</span></a>
-<span class="badge" id="badge">PLAYBACK</span>
-<nav>
-<a href="#desk">Desk</a>
-<a href="#how">How it works</a>
-<a href="#memory">Memory</a>
-</nav>
-<a class="chip" href="#top"><span class="lamp"></span><span id="chip-word">Sleeping</span></a>
+  <div class="topbar-in">
+    <a class="brand" href="#desk"><span class="brand-name">GhostShift</span><span class="brand-sub">NIGHT DESK</span></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#desk" aria-current="true">Desk</a>
+      <a href="#log">Log</a>
+      <a href="#report">Report</a>
+      <a href="#memory">Memory</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <div class="chip"><span class="lamp" aria-hidden="true"></span><span id="chipState">Sleeping</span></div>
+  </div>
 </header>
-<main id="top">
-<section id="desk">
-<p class="tagline">A night-shift stand-in on Fly.io Sprites. It wakes for a short note, checks the failures it has made before, tests its work for real — then reports, and goes back to sleep.</p>
-<div class="state-row"><span class="lamp"></span><h1 id="state-word">Sleeping</h1></div>
-<div id="state-sub" class="mono"></div>
-<p id="state-note">Asleep — no compute is charged while it sleeps. It wakes for the next note.</p>
-</section>
-<section id="action">
-<div id="slot-public">
-<div class="slot-row">
-<button class="btn" id="replay-btn" type="button">Replay recorded shift</button>
-<span class="slot-note" id="replay-note">A recorded run, replayed — not a live execution.</span>
-</div>
-</div>
-<div id="slot-judge" style="display:none">
-<p class="quota mono" id="quota-line"></p>
-<div id="presets"></div>
-<details class="own">
-<summary>Write your own note instead</summary>
-<div style="margin-top:10px">
-<textarea id="req" rows="4" maxlength="2000" placeholder="Leave a short note for the night shift…"></textarea>
-<div style="margin-top:10px"><button class="btn" id="send" type="button">Hand to the night shift</button></div>
-</div>
-</details>
-<div class="err-line" id="send-err"></div>
-<p style="margin-top:14px"><a class="back-link" href="/">← Public view</a></p>
-</div>
-</section>
-<div id="failure-slot" class="fadable"></div>
-<section id="log" class="fadable" style="display:none">
-<h2 class="sec-h">Shift log</h2>
-<ul class="steps" id="steps"></ul>
-<div class="notify-line" id="notify-line"></div>
-</section>
-<section id="report-sec" class="fadable" style="display:none">
-<h2 class="sec-h">Report</h2>
-<div class="report-meta" id="report-meta"></div>
-<p id="report"></p>
-</section>
-<section id="memory" class="fadable">
-<h2 class="sec-h">Memory search</h2>
-<p class="slot-note mono" id="mem-count" style="margin:0 0 12px"></p>
-<div class="mem-row">
-<input type="text" id="q" placeholder="Search the failure memory…">
-<button class="btn" id="search" type="button">Search memory</button>
-</div>
-<div class="chips" id="chips"></div>
-<div class="err-line" id="search-err"></div>
-<div id="hits" style="margin-top:16px"></div>
-</section>
-<section id="how" class="fadable">
-<h2 class="sec-h">How it works</h2>
-<ol class="how-list">
-<li><span class="h-title">Leave a note</span><span class="h-body">One short note before bed is the whole request.</span></li>
-<li><span class="h-title">Check past failures</span><span class="h-body">If a real past failure matches, the shift states the decision that keeps the same mistake from happening again.</span></li>
-<li><span class="h-title">Test on the machine</span><span class="h-body">It runs a minimal prototype on this Sprite's own Linux. Only a run whose tests pass is kept.</span></li>
-<li><span class="h-title">Report, then sleep</span><span class="h-body">It leaves the result, closes the connection, and sleeps. Sleep charges no compute.</span></li>
-</ol>
-<div class="layer-cards">
-<div class="layer-card"><p class="lc-title">Public layer</p><p>The recorded shift replay and the failure-memory search. Nothing on this layer executes code.</p></div>
-<div class="layer-card"><p class="lc-title">Judge layer</p><p>With a token, the full pipeline runs live on this Sprite, inside a fixed daily and total run budget.</p></div>
-</div>
-<ul class="why">
-<li><b>Real Linux, persistent disk</b> — prototypes are executed and tested here, not described.</li>
-<li><b>Sleep is free</b> — the Sprite suspends when the shift ends; idle time bills no compute.</li>
-<li><b>No raw keys on the machine</b> — connectors are reached through the Sprites gateway, so provider keys never live on this disk.</li>
-</ul>
-</section>
+
+<main class="wrap">
+  <!-- ============ STATUS / THE NIGHT ARC ============ -->
+  <section class="hero" id="desk">
+    <div class="lightfield" aria-hidden="true"></div>
+    <div class="arc-wrap" aria-hidden="true">
+      <svg id="arcSvg" viewBox="0 0 1200 190" role="img" aria-label="The night arc: one shift from lights-out to morning">
+        <defs>
+          <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#f2b04a" stop-opacity=".55"></stop>
+            <stop offset="55%" stop-color="#f2b04a" stop-opacity=".16"></stop>
+            <stop offset="100%" stop-color="#f2b04a" stop-opacity="0"></stop>
+          </radialGradient>
+        </defs>
+        <path id="arcTrack" d="M -30 190 A 1714 1714 0 0 1 1230 190" fill="none" stroke="rgba(174,185,204,.16)" stroke-width="2"></path>
+        <path id="arcProg" d="M -30 190 A 1714 1714 0 0 1 1230 190" fill="none" stroke="#f2b04a" stroke-width="2.5" stroke-linecap="round"></path>
+        <g id="arcTicks"></g>
+        <g id="moonG">
+          <circle id="moonHalo" r="58" fill="url(#haloGrad)" opacity="0"></circle>
+          <circle id="moonDisc" r="12" fill="#aeb9cc"></circle>
+        </g>
+      </svg>
+      <div class="arc-ends"><span>22:40 — LIGHTS OUT</span><span>MORNING — 06:10</span></div>
+    </div>
+
+    <div class="layerline">
+      <span class="badge" id="badge">PLAYBACK</span>
+      <span class="layerline-note" id="layerNote">Recorded run — this layer executes no code.</span>
+    </div>
+
+    <h1 class="stateword" id="stateWord">Sleeping</h1>
+    <p class="statesub" id="stateSub">Asleep — no compute is charged while it sleeps. It wakes for the next note.</p>
+    <p class="tagline">A night-shift stand-in on Fly.io Sprites. It wakes for a short note, checks the failures it has made before, tests its work for real — then reports, and goes back to sleep.</p>
+
+    <div class="hero-grid">
+      <div>
+        <p class="note-label" id="noteLabel">NO NOTE YET</p>
+        <p class="note-quote" id="noteQuote">The desk is waiting for tonight&rsquo;s note.</p>
+      </div>
+      <dl class="gauges">
+        <div class="gauge"><dt>WAKE</dt><dd id="gWake">—</dd></div>
+        <div class="gauge"><dt>ELAPSED</dt><dd id="gElapsed">—</dd></div>
+        <div class="gauge"><dt>LAST SLEEP</dt><dd id="gSleep">—</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ============ SLOT ============ -->
+  <section class="slot fadable" id="slot">
+    <div id="slotPublic">
+      <div class="replay-row">
+        <button class="btn" id="replayBtn" type="button">Replay recorded shift</button>
+        <span class="replay-cap" id="replayCap">A recorded run, replayed — not a live execution.</span>
+      </div>
+    </div>
+
+    <div id="slotJudge" class="hidden">
+      <div class="quota">
+        <div>
+          <p class="quota-num"><span id="quotaToday">–</span> <small>/ 20</small></p>
+          <p class="quota-label">RUNS LEFT TODAY</p>
+          <div class="meter"><i id="meterToday"></i></div>
+        </div>
+        <div>
+          <p class="quota-num"><span id="quotaTotal">–</span> <small>/ 100</small></p>
+          <p class="quota-label">RUNS LEFT IN TOTAL</p>
+          <div class="meter"><i id="meterTotal"></i></div>
+        </div>
+      </div>
+      <div class="presets" id="presets"></div>
+      <details class="freenote">
+        <summary>Write your own note instead</summary>
+        <textarea id="req" rows="4" maxlength="2000" placeholder="Leave a short note for the night shift…"></textarea>
+        <div><button class="btn" id="send" type="button">Hand to the night shift</button></div>
+      </details>
+      <div class="err-line" id="send-err"></div>
+      <p style="margin-top:14px"><a class="back-link" href="/">← Public view</a></p>
+    </div>
+  </section>
+
+  <!-- ============ FAILURE: THE INCIDENT REPORT ============ -->
+  <section class="paper-zone fadable hidden" id="failureZone"></section>
+
+  <!-- ============ LOG + REPORT ============ -->
+  <section class="sect fadable hidden" id="log">
+    <div class="sect-head">
+      <span class="sect-label">SHIFT LOG</span>
+      <span class="sect-note" id="logNote"></span>
+      <span class="sect-rule"></span>
+    </div>
+    <div class="log-cols">
+      <div>
+        <div id="logRows"></div>
+        <p class="notify-line" id="notifyLine"></p>
+      </div>
+
+      <div id="report">
+        <div class="report-head" id="reportHead">
+          <span class="sect-label">REPORT</span>
+        </div>
+        <div id="reportBody"></div>
+        <div id="testlogSlot"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MEMORY SEARCH ============ -->
+  <section class="sect fadable" id="memory">
+    <div class="sect-head">
+      <span class="sect-label">MEMORY SEARCH</span>
+      <span class="sect-note">Public layer</span>
+      <span class="sect-rule"></span>
+    </div>
+    <p class="mem-count" id="memCount"></p>
+    <form class="mem-form" id="memForm">
+      <input class="mem-input" id="memInput" type="text" placeholder="Search the failure memory…" aria-label="Search the failure memory">
+      <button class="btn" id="searchBtn" type="submit">Search memory</button>
+    </form>
+    <div class="chips" id="chips"></div>
+    <div class="err-line" id="search-err"></div>
+    <div class="mem-results" id="memResults"></div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="sect fadable" id="how">
+    <div class="sect-head">
+      <span class="sect-label">HOW IT WORKS</span>
+      <span class="sect-rule"></span>
+    </div>
+    <div class="steps">
+      <div class="step"><span class="step-num">1</span><div><h3>Leave a note</h3><p>One short note before bed is the whole request.</p></div></div>
+      <div class="step"><span class="step-num">2</span><div><h3>Check past failures</h3><p>If a real past failure matches, the shift states the decision that keeps the same mistake from happening again.</p></div></div>
+      <div class="step"><span class="step-num">3</span><div><h3>Test on the machine</h3><p>It runs a minimal prototype on this Sprite&rsquo;s own Linux. Only a run whose tests pass is kept.</p></div></div>
+      <div class="step"><span class="step-num">4</span><div><h3>Report, then sleep</h3><p>It leaves the result, closes the connection, and sleeps. Sleep charges no compute.</p></div></div>
+    </div>
+    <div class="layers">
+      <div class="layer"><h3>Public layer</h3><p>The recorded shift replay and the failure-memory search. Nothing on this layer executes code.</p></div>
+      <div class="layer"><h3>Judge layer</h3><p>With a token, the full pipeline runs live on this Sprite, inside a fixed daily and total run budget.</p></div>
+    </div>
+    <dl class="why">
+      <div class="why-row"><dt>Real Linux, persistent disk</dt><dd>Prototypes are executed and tested here, not described.</dd></div>
+      <div class="why-row"><dt>Sleep is free</dt><dd>The Sprite suspends when the shift ends; idle time bills no compute.</dd></div>
+      <div class="why-row"><dt>No raw keys on the machine</dt><dd>Connectors are reached through the Sprites gateway, so provider keys never live on this disk.</dd></div>
+    </dl>
+  </section>
+
+  <footer class="fadable">
+    <div class="foot-in">
+      <span class="foot-note">GHOSTSHIFT · FLY.IO SPRITES · HACK-MAS 2026</span>
+      <a class="totop" href="#desk">Back to top</a>
+    </div>
+  </footer>
 </main>
-<footer class="fadable"><a href="#top">↑ Back to top</a></footer>
+
 <script>
-const $ = id => document.getElementById(id);
-const token = new URLSearchParams(location.search).get('k') || '';
-const layer = token ? 'judge' : 'public';
-const WORDS = {sleeping:'Sleeping', woke:'Woke up', working:'Working',
-  done:'Done', returning:'Returning to sleep', failed:'Failed'};
-const NOTES = {
-  sleeping:'Asleep — no compute is charged while it sleeps. It wakes for the next note.',
-  woke:'The Sprite is awake and taking the note in.',
-  working:'Working through the steps below — the log updates live.',
-  done:'Finished. The report and any pull request are below.',
-  returning:'The connection has closed. The desk dims as the Sprite falls back asleep.',
-  failed:'This run failed. The log below shows where it stopped.'
-};
-const STEP_ORDER = ['transcribe','memory','investigate','test','pr'];
-const STEP_LABEL = {transcribe:'Transcribe', memory:'Memory',
-  investigate:'Investigate', test:'Test', pr:'Pull request'};
-const STATUS_WORD = {waiting:'waiting', running:'running', done:'done',
-  failed:'failed', not_run:'not run'};
-const PRESETS = [
-  {title:'CSV summary script',
-   sub:'A small delivery — a past failure is on file for this kind of work',
-   text:"Aggregate this week's sales CSV into a summary table, and deliver the script."},
-  {title:'Deadline form submission',
-   sub:'A Japanese note — a past failure is on file for this kind of work',
-   text:'締切直前の提出フォーム送信を代行して。必須欄の確認を先に済ませてから送って。'},
-  {title:'Meeting room booking',
-   sub:'Nothing on file — the honest no-match path',
-   text:"Book a meeting room for tomorrow afternoon and draft the agenda."}
-];
-const CHIPS = ['csv 集計', '提出フォーム 締切', '長時間ジョブ 見張り'];
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var token = new URLSearchParams(location.search).get('k') || '';
+  var layer = token ? 'judge' : 'public';
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let latestJob = null, spriteInfoData = null, countersData = null;
-let es = null, tickTimer = null, returnTimers = [], replayTimers = [];
-let lastMsgAt = 0, wokeShownAt = 0, closedAt = 0, replaying = false;
-
-function pad(n){ return (n < 10 ? '0' : '') + n; }
-function fmtClock(iso){
-  if(!iso) return '';
-  const d = new Date(iso);
-  return pad(d.getHours()) + ':' + pad(d.getMinutes());
-}
-function dur(s){
-  if(s == null || isNaN(s)) return '';
-  s = Math.max(0, s);
-  if(s < 60) return (Math.round(s * 10) / 10) + 's';
-  const m = Math.floor(s / 60), r = Math.round(s % 60);
-  return m + 'm ' + pad(r) + 's';
-}
-function el(tag, cls, text){
-  const e = document.createElement(tag);
-  if(cls) e.className = cls;
-  if(text != null) e.textContent = text;
-  return e;
-}
-function setSub(text){ $('state-sub').textContent = text || ''; }
-function setDesk(state){
-  document.body.dataset.state = state;
-  const w = $('state-word');
-  if(w.textContent !== WORDS[state]){
-    w.style.opacity = '0';
-    setTimeout(() => { w.textContent = WORDS[state]; w.style.opacity = '1'; }, 160);
-  }
-  $('chip-word').textContent = WORDS[state];
-  $('state-note').textContent = NOTES[state];
-}
-function sleepSubLine(){
-  const ls = spriteInfoData && spriteInfoData.last_sleep;
-  if(ls) return 'last sleep · suspended ' + fmtClock(ls.suspended_at) +
-    ' · slept ' + dur(ls.slept_seconds) + ' (recorded on the Sprite)';
-  if(latestJob) return 'last shift ' + fmtClock(latestJob.finished_at || latestJob.updated_at) +
-    ' · asleep now';
-  return 'no shift recorded yet';
-}
-function cleanNote(k, d){
-  const n = (d.note || '').trim();
-  if(k === 'pr' && d.status === 'done') return 'Draft pull request opened';
-  if(!n) return '';
-  if(/http|gateway|stub|wiring|mvp|not_run|via local|top=|attempts=|404/i.test(n)){
-    const fall = {transcribe:'Text note received', memory:'Past failures matched',
-      investigate:'Report written', test:(d.status === 'done' ? 'Tests passed' : ''),
-      pr:(d.status === 'failed' ? 'Not connected for this run' : '')};
-    return fall[k] || '';
-  }
-  return n;
-}
-function failureBlock(h, first){
-  const box = el('div', first ? 'failure' : 'memory-hit');
-  const head = el('div', 'f-head');
-  head.appendChild(el('span', 'f-kind', 'PAST FAILURE'));
-  head.appendChild(el('span', 'f-id', h.id || ''));
-  box.appendChild(head);
-  const b1 = el('div', 'f-block');
-  b1.appendChild(el('p', 'f-label', 'WHAT HAPPENED'));
-  b1.appendChild(el('p', 'f-fail', h.failure || ''));
-  box.appendChild(b1);
-  const b2 = el('div', 'f-block');
-  b2.appendChild(el('p', 'f-label', 'LESSON'));
-  b2.appendChild(el('p', 'f-lesson', h.lesson || ''));
-  box.appendChild(b2);
-  box.appendChild(document.createElement('hr'));
-  const b3 = el('div', 'f-block');
-  b3.appendChild(el('p', 'f-label red', 'THIS TIME'));
-  b3.appendChild(el('p', 'f-decision', h.decision_change || ''));
-  box.appendChild(b3);
-  return box;
-}
-function renderSteps(job, visibleCount){
-  const ul = $('steps'); ul.innerHTML = '';
-  STEP_ORDER.forEach((k, i) => {
-    const d = (job.steps && job.steps[k]) || {status:'waiting', note:''};
-    const shown = (visibleCount == null || i < visibleCount) ? d
-      : {status:'waiting', note:''};
-    const li = el('li', 's-' + shown.status);
-    li.appendChild(el('span', 'step-name', STEP_LABEL[k]));
-    li.appendChild(el('span', 'step-status', STATUS_WORD[shown.status] || shown.status));
-    const note = cleanNote(k, shown);
-    if(note) li.appendChild(el('span', 'step-note', note));
-    ul.appendChild(li);
-  });
-  const nd = (job.steps && job.steps.notify) || null;
-  const nl = $('notify-line');
-  if(!nd || nd.status === 'waiting') nl.textContent = '';
-  else if(nd.status === 'done') nl.textContent = 'Email · sent';
-  else nl.textContent = 'Email · not sent — notification is not connected';
-}
-function renderFailure(job, animate){
-  const slot = $('failure-slot'); slot.innerHTML = '';
-  if(!job) return;
-  const hits = (job.memory && job.memory.hits) || [];
-  if(hits.length){
-    const box = failureBlock(hits[0], true);
-    if(animate) box.classList.add('appear');
-    slot.appendChild(box);
-    if(hits.length > 1){
-      slot.appendChild(el('div', 'f-more',
-        (hits.length - 1) + ' more matched ' +
-        (hits.length - 1 === 1 ? 'memory' : 'memories') + ' — see Memory search below'));
-    }
-  } else {
-    const md = (job.steps && job.steps.memory) || {};
-    if(md.status === 'done'){
-      slot.appendChild(el('p', 'none-line',
-        'No matching past failure in this run — proceeded on standard checks.'));
-    }
-  }
-}
-function sanitizeReport(job){
-  const r = job.report || '';
-  if(job.generation_stub || r.indexOf('[STUB]') === 0){
-    return 'This run used the stand-in generator in test mode, so no investigation report was produced.' +
-      (job.text ? ' Request: ' + job.text : '');
-  }
-  return r;
-}
-function renderReport(job){
-  const sec = $('report-sec'), meta = $('report-meta'), rep = $('report');
-  meta.innerHTML = '';
-  if(!job || !job.report){ rep.textContent = job ? 'Working…' : ''; return; }
-  sec.style.display = '';
-  if(job.stage2 && job.stage2.passed)
-    meta.appendChild(el('span', 'pass', 'TESTS PASS'));
-  if(job.pr_url){
-    const a = el('a', null, 'Draft pull request');
-    a.href = job.pr_url; a.target = '_blank'; a.rel = 'noopener';
-    meta.appendChild(a);
-  }
-  rep.textContent = sanitizeReport(job);
-}
-function renderJob(job, opts){
-  opts = opts || {};
-  if(!job){
-    $('log').style.display = 'none';
-    $('report-sec').style.display = 'none';
-    return;
-  }
-  $('log').style.display = '';
-  renderSteps(job, opts.visibleSteps);
-  renderFailure(job, opts.animateFailure);
-  if(opts.hideReport) $('report-sec').style.display = 'none';
-  else renderReport(job);
-}
-function stopTick(){ if(tickTimer){ clearInterval(tickTimer); tickTimer = null; } }
-function startElapsedTicker(){
-  stopTick();
-  tickTimer = setInterval(() => {
-    const j = latestJob;
-    if(!j || j.status !== 'working'){ stopTick(); return; }
-    const started = new Date(j.started_at || j.created_at).getTime();
-    const updated = new Date(j.updated_at || j.created_at).getTime();
-    const elapsed = (updated - started) / 1000 +
-      Math.max(0, (Date.now() - lastMsgAt) / 1000);
-    const ago = Math.max(0, Math.round((Date.now() - lastMsgAt) / 1000));
-    setSub('elapsed ' + dur(elapsed) + ' · last event ' + ago + 's ago');
-  }, 1000);
-}
-function clearReturn(){
-  returnTimers.forEach(clearTimeout); returnTimers = [];
-  document.body.classList.remove('ret-1', 'ret-2');
-}
-function startReturning(){
-  clearReturn();
-  setDesk('returning');
-  document.body.classList.add('ret-1');
-  closedAt = Date.now();
-  setSub('connection closed · 0s ago');
-  const iv = setInterval(() => {
-    const s = Math.floor((Date.now() - closedAt) / 1000);
-    if(document.body.dataset.state !== 'returning'){ clearInterval(iv); return; }
-    setSub('connection closed · ' + s + 's ago');
-    if(s >= 30){
-      clearInterval(iv);
-      document.body.classList.remove('ret-1', 'ret-2');
-      setDesk('sleeping');
-      setSub('asleep · connection closed ' + s + 's ago · the Sprite idles into sleep on its own');
-    }
-  }, 500);
-  returnTimers.push(setTimeout(() => {
-    if(document.body.dataset.state === 'returning')
-      document.body.classList.add('ret-2');
-  }, 8000));
-}
-function finishLive(j){
-  if(es){ es.close(); es = null; }
-  stopTick();
-  setDesk(j.status === 'done' ? 'done' : 'failed');
-  const parts = [];
-  if(j.duration_seconds != null) parts.push('took ' + dur(j.duration_seconds));
-  if(j.finished_at) parts.push('finished ' + fmtClock(j.finished_at));
-  setSub(parts.join(' · '));
-  returnTimers.push(setTimeout(() => {
-    if(latestJob && latestJob.id === j.id) startReturning();
-  }, 4000));
-}
-function watch(id){
-  if(es) es.close();
-  es = new EventSource('/api/jobs/' + id + '/events');
-  es.onmessage = e => {
-    const j = JSON.parse(e.data);
-    latestJob = j; lastMsgAt = Date.now();
-    renderJob(j);
-    if(j.status === 'working'){
-      if(performance.now() - wokeShownAt < 900){
-        setTimeout(() => {
-          if(latestJob && latestJob.id === id && latestJob.status === 'working'){
-            setDesk('working'); startElapsedTicker();
-          }
-        }, 900 - (performance.now() - wokeShownAt));
-      } else { setDesk('working'); startElapsedTicker(); }
-    }
-    if(j.status === 'done' || j.status === 'failed') finishLive(j);
+  var WORDS = {sleeping:'Sleeping', woke:'Woke up', working:'Working',
+    done:'Done', returning:'Returning to sleep', failed:'Failed'};
+  var NOTES = {
+    sleeping:'Asleep — no compute is charged while it sleeps. It wakes for the next note.',
+    woke:'The Sprite is awake and taking the note in.',
+    working:'Working through the steps below — the log updates as each one lands.',
+    done:'Report filed. The desk is closing the connection.',
+    returning:'Connection closed. The room dims until the Sprite is asleep again.',
+    failed:'This run failed. The log below shows where it stopped.'
   };
-  es.onerror = () => {
-    if(latestJob && (latestJob.status === 'done' || latestJob.status === 'failed'))
+  var STEP_ORDER = ['transcribe','memory','investigate','test','pr'];
+  var STEP_LABEL = {transcribe:'Transcribe', memory:'Memory',
+    investigate:'Investigate', test:'Test', pr:'Pull request'};
+  var WAITING_NOTES = {transcribe:'Waiting for the note.',
+    memory:'Past failures not checked yet.', investigate:'Nothing to investigate yet.',
+    test:'Nothing to test yet.', pr:'No pull request yet.'};
+  var STATUS_WORD = {waiting:'waiting', running:'running', done:'done',
+    failed:'failed', not_run:'not run'};
+  var PRESETS = [
+    {key:'A', title:'CSV summary script',
+     sub:'A small delivery — a past failure is on file for this kind of work',
+     text:"Aggregate this week's sales CSV into a summary table, and deliver the script."},
+    {key:'B', title:'Deadline form submission',
+     sub:'A Japanese note — a past failure is on file for this kind of work',
+     text:'締切直前の提出フォーム送信を代行して。必須欄の確認を先に済ませてから送って。'},
+    {key:'C', title:'Meeting room booking',
+     sub:'Nothing on file — the honest no-match path',
+     text:'Book a meeting room for tomorrow afternoon and draft the agenda.'}
+  ];
+  var CHIPS = ['csv 集計', '提出フォーム 締切', '長時間ジョブ 見張り'];
+
+  var latestJob = null, spriteInfoData = null, countersData = null;
+  var es = null, tickTimer = null, returnTimers = [], replayTimers = [];
+  var lastMsgAt = 0, wokeShownAt = 0, closedAt = 0, replaying = false;
+
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function fmtClock(iso){
+    if(!iso) return '';
+    var d = new Date(iso);
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function dur(s){
+    if(s == null || isNaN(s)) return '—';
+    s = Math.max(0, s);
+    if(s < 60) return (Math.round(s * 10) / 10) + 's';
+    var m = Math.floor(s / 60), r = Math.round(s % 60);
+    return m + 'm ' + pad(r) + 's';
+  }
+  function fmtElapsed(s){
+    if(s == null || isNaN(s)) return '—';
+    s = Math.max(0, Math.floor(s));
+    return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+  }
+  function el(tag, cls, text){
+    var e = document.createElement(tag);
+    if(cls) e.className = cls;
+    if(text != null) e.textContent = text;
+    return e;
+  }
+  function setSub(text){ $('stateSub').textContent = text || ''; }
+
+  /* ---------- the night arc (position derived from real job state) ---------- */
+  var track = $('arcTrack'), prog = $('arcProg'), moonG = $('moonG');
+  var moonDisc = $('moonDisc'), moonHalo = $('moonHalo'), ticksG = $('arcTicks');
+  var L = track.getTotalLength();
+  prog.style.strokeDasharray = L;
+  prog.style.strokeDashoffset = L;
+  var arcPos = 0.045, arcAnim = null;
+  function drawArc(){
+    var f = Math.min(1, Math.max(0, arcPos));
+    var p = track.getPointAtLength(f * L);
+    moonG.setAttribute('transform', 'translate(' + p.x + ' ' + p.y + ')');
+    prog.style.strokeDashoffset = L * (1 - f);
+  }
+  function setArc(f, animate){
+    if(arcAnim){ cancelAnimationFrame(arcAnim); arcAnim = null; }
+    if(!animate || reduced){ arcPos = f; drawArc(); return; }
+    var from = arcPos, to = f, t0 = null, durMs = 1100;
+    function frame(t){
+      if(t0 === null) t0 = t;
+      var k = Math.min(1, Math.max(0, (t - t0) / durMs));
+      var e = 1 - Math.pow(1 - k, 3);
+      arcPos = from + (to - from) * e;
+      drawArc();
+      if(k < 1) arcAnim = requestAnimationFrame(frame);
+      else arcAnim = null;
+    }
+    arcAnim = requestAnimationFrame(frame);
+  }
+  (function buildTicks(){
+    var NS = 'http://www.w3.org/2000/svg';
+    [.25, .5, .75].forEach(function(f){
+      var p = track.getPointAtLength(f * L);
+      var line = document.createElementNS(NS, 'line');
+      line.setAttribute('x1', p.x); line.setAttribute('x2', p.x);
+      line.setAttribute('y1', p.y - 7); line.setAttribute('y2', p.y + 7);
+      line.setAttribute('stroke', 'rgba(174,185,204,.35)');
+      line.setAttribute('stroke-width', '1.5');
+      ticksG.appendChild(line);
+    });
+    [['WAKE', .16], ['WORK', .5], ['REPORT', .86]].forEach(function(pair){
+      var p = track.getPointAtLength(pair[1] * L);
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', p.x); t.setAttribute('y', p.y - 16);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('fill', '#aeb9cc');
+      t.setAttribute('style', "font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.18em");
+      t.textContent = pair[0];
+      ticksG.appendChild(t);
+    });
+  })();
+  function setMoon(mode){
+    if(mode === 'asleep'){ moonDisc.setAttribute('fill', '#aeb9cc'); moonHalo.setAttribute('opacity', '0'); }
+    if(mode === 'awake'){ moonDisc.setAttribute('fill', '#f2b04a'); moonHalo.setAttribute('opacity', '.85'); }
+    if(mode === 'done'){ moonDisc.setAttribute('fill', '#5fd68b'); moonHalo.setAttribute('opacity', '.25'); }
+    if(mode === 'failed'){ moonDisc.setAttribute('fill', '#e0655c'); moonHalo.setAttribute('opacity', '.25'); }
+  }
+  /* Fraction of the 5 display steps that are resolved (done / not run /
+     failed count as resolved; the step currently running counts half). */
+  function stepFraction(job){
+    if(!job || !job.steps) return 0;
+    var sum = 0, runningAssigned = false;
+    STEP_ORDER.forEach(function(k){
+      var st = (job.steps[k] || {}).status || 'waiting';
+      if(st === 'done' || st === 'not_run' || st === 'failed') sum += 1;
+      else if(st === 'waiting' && job.status === 'working' && !runningAssigned){
+        sum += 0.5; runningAssigned = true;
+      }
+    });
+    return sum / STEP_ORDER.length;
+  }
+  function arcForWorking(job){ return 0.30 + 0.60 * stepFraction(job); }
+
+  /* ---------- state machine ---------- */
+  function setState(name, arcTarget, subOverride){
+    document.body.setAttribute('data-state', name);
+    var w = $('stateWord');
+    $('chipState').textContent = WORDS[name];
+    if(w.textContent !== WORDS[name]){
+      if(reduced){ w.textContent = WORDS[name]; }
+      else {
+        w.classList.add('swap');
+        setTimeout(function(){
+          w.textContent = WORDS[name]; w.classList.remove('swap');
+        }, 160);
+      }
+    }
+    setSub(subOverride != null ? subOverride : NOTES[name]);
+    if(arcTarget !== undefined) setArc(arcTarget, true);
+    setMoon(name === 'sleeping' || name === 'returning' ? 'asleep'
+      : (name === 'done' ? 'done' : (name === 'failed' ? 'failed' : 'awake')));
+  }
+  function sleepSubLine(){
+    var ls = spriteInfoData && spriteInfoData.last_sleep;
+    if(ls) return 'last sleep · suspended ' + fmtClock(ls.suspended_at) +
+      ' · slept ' + dur(ls.slept_seconds) + ' (recorded on the Sprite)';
+    return NOTES.sleeping;
+  }
+  function renderNote(job, live){
+    if(!job){
+      $('noteLabel').textContent = 'NO NOTE YET';
+      $('noteQuote').textContent = 'The desk is waiting for tonight\u2019s note.';
       return;
-    if(es){ es.close(); es = null; }
-  };
-}
-function setJudgeBusy(busy, label){
-  document.querySelectorAll('.preset').forEach(b => { b.disabled = busy; });
-  const send = $('send');
-  send.disabled = busy;
-  if(label) send.textContent = label;
-}
-async function submitJob(text){
-  const err = $('send-err'); err.style.display = 'none';
-  clearReturn(); stopTick();
-  setJudgeBusy(true, 'Handing over…');
-  const t0 = performance.now();
-  try {
-    const r = await fetch('/api/jobs', {method:'POST',
-      headers:{'Content-Type':'application/json', 'X-Judge-Token':token},
-      body: JSON.stringify({text})});
-    const j = await r.json();
-    if(!j.job) throw new Error(j.error || 'rejected');
-    latestJob = j.job;
-    wokeShownAt = performance.now();
-    setDesk('woke');
-    setSub('responded in ' + dur((performance.now() - t0) / 1000) +
-      ' · measured in this browser');
-    renderJob(j.job);
-    watch(j.job.id);
-  } catch(e) {
-    err.textContent = e.message || 'The shift could not take the note.';
-    err.style.display = 'block';
-    setDesk('sleeping'); setSub(sleepSubLine());
-  } finally {
-    setJudgeBusy(false, 'Hand to the night shift');
-  }
-}
-function clearReplay(){ replayTimers.forEach(clearTimeout); replayTimers = []; }
-function startReplay(){
-  const job = latestJob;
-  if(!job || replaying) return;
-  replaying = true;
-  clearReplay(); clearReturn(); stopTick();
-  if(es){ es.close(); es = null; }
-  $('replay-btn').disabled = true;
-  $('replay-note').textContent = 'Recorded run — replaying.';
-  const at = k => {
-    const d = job.steps && job.steps[k];
-    return d && d.at ? new Date(d.at).getTime() : null;
-  };
-  const gaps = [];
-  let prev = new Date(job.created_at).getTime();
-  STEP_ORDER.forEach(k => {
-    const t = at(k);
-    let g = t ? (t - prev) / 1000 : 1.2;
-    g = Math.min(2.2, Math.max(0.8, g));
-    gaps.push(g); if(t) prev = t;
-  });
-  setDesk('sleeping'); setSub('recorded run · about to wake');
-  renderJob(job, {visibleSteps: 0, hideReport: true});
-  $('failure-slot').innerHTML = '';
-  let t = 700;
-  replayTimers.push(setTimeout(() => {
-    setDesk('woke');
-    setSub('recorded · the run took ' + dur(job.duration_seconds) +
-      ' · started ' + fmtClock(job.created_at));
-  }, t));
-  STEP_ORDER.forEach((k, i) => {
-    t += gaps[i] * 1000;
-    replayTimers.push(setTimeout(() => {
-      if(i === 0) setDesk('working');
-      renderJob(job, {visibleSteps: i + 1, hideReport: true});
-      if(k === 'memory') renderFailure(job, true);
-    }, t));
-  });
-  t += 900;
-  replayTimers.push(setTimeout(() => {
-    renderJob(job);
-    setDesk(job.status === 'done' ? 'done' : 'failed');
-    setSub('recorded · finished ' + fmtClock(job.finished_at || job.updated_at) +
-      ' · took ' + dur(job.duration_seconds));
-  }, t));
-  t += 2200;
-  replayTimers.push(setTimeout(() => {
-    setDesk('returning'); document.body.classList.add('ret-1');
-    setSub('recorded · connection closed');
-  }, t));
-  t += 600;
-  replayTimers.push(setTimeout(() => {
-    document.body.classList.add('ret-2');
-  }, t));
-  t += 600;
-  replayTimers.push(setTimeout(() => {
-    document.body.classList.remove('ret-1', 'ret-2');
-    setDesk('sleeping'); setSub(sleepSubLine());
-    $('replay-note').textContent = 'Recorded run — replay finished.';
-    $('replay-btn').disabled = false;
-    replaying = false;
-  }, t));
-}
-function renderQuota(){
-  if(layer !== 'judge' || !countersData) return;
-  const d = new Date();
-  const key = d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
-  const today = (countersData.days && countersData.days[key]) || 0;
-  const leftToday = Math.max(0, 20 - today);
-  const leftTotal = Math.max(0, 100 - (countersData.total || 0));
-  $('quota-line').textContent = 'Live runs left today: ' + leftToday +
-    ' of 20 · total: ' + leftTotal + ' of 100';
-  $('badge').textContent = 'LIVE · ' + leftToday + ' left today';
-  if(leftToday <= 0 || leftTotal <= 0)
-    document.querySelectorAll('.preset').forEach(b => { b.disabled = true; });
-}
-function buildPresets(){
-  const box = $('presets');
-  PRESETS.forEach(p => {
-    const b = el('button', 'preset');
-    b.type = 'button';
-    b.appendChild(el('span', 'p-title', p.title));
-    b.appendChild(el('span', 'p-sub', p.sub));
-    b.onclick = () => {
-      document.querySelectorAll('.preset').forEach(x => x.classList.remove('running'));
-      b.classList.add('running');
-      submitJob(p.text);
-    };
-    box.appendChild(b);
-  });
-}
-function buildChips(){
-  const box = $('chips');
-  CHIPS.forEach(c => {
-    const b = el('button', 'chip-btn', 'Try: ' + c);
-    b.type = 'button';
-    b.onclick = () => { $('q').value = c; doSearch(); };
-    box.appendChild(b);
-  });
-}
-async function doSearch(){
-  const q = $('q').value;
-  const btn = $('search'), err = $('search-err'), hits = $('hits');
-  err.style.display = 'none';
-  btn.disabled = true; btn.textContent = 'Searching…';
-  try {
-    const r = await fetch('/api/memory/search?q=' + encodeURIComponent(q));
-    const j = await r.json();
-    hits.innerHTML = '';
-    if(j.hits && j.hits.length){
-      j.hits.forEach((h, i) => hits.appendChild(failureBlock(h, i === 0)));
-    } else {
-      hits.appendChild(el('p', 'none-line', 'No matching failure memory.'));
     }
-  } catch(e) {
-    err.textContent = 'Search failed — try again.';
-    err.style.display = 'block';
-  } finally {
-    btn.disabled = false; btn.textContent = 'Search memory';
+    $('noteLabel').textContent = (live ? 'NOTE RECEIVED · ' : 'LAST NOTE · ') +
+      fmtClock(job.created_at);
+    $('noteQuote').textContent = '\u201C' + job.text + '\u201D';
   }
-}
-async function init(){
-  buildChips();
-  if(layer === 'judge'){
-    $('slot-public').style.display = 'none';
-    $('slot-judge').style.display = '';
-    buildPresets();
+  function renderGaugesStatic(){
+    var ls = spriteInfoData && spriteInfoData.last_sleep;
+    $('gSleep').textContent = ls ? dur(ls.slept_seconds) : '—';
+    if(latestJob && latestJob.duration_seconds != null)
+      $('gElapsed').textContent = fmtElapsed(latestJob.duration_seconds);
   }
-  try {
-    const r = await fetch('/api/status');
-    const j = await r.json();
+
+  /* ---------- copy hygiene (same rules as before: no internals on screen) ---------- */
+  function cleanNote(k, d){
+    var n = (d.note || '').trim();
+    if(k === 'pr' && d.status === 'done') return 'Draft pull request opened';
+    if(!n) return '';
+    if(/http|gateway|stub|wiring|mvp|not_run|via local|top=|attempts=|404/i.test(n)){
+      var fall = {transcribe:'Text note received', memory:'Past failures matched',
+        investigate:'Report written', test:(d.status === 'done' ? 'Tests passed' : ''),
+        pr:(d.status === 'failed' ? 'Not connected for this run' : '')};
+      return fall[k] || '';
+    }
+    return n;
+  }
+  function sanitizeReport(job){
+    var r = job.report || '';
+    if(job.generation_stub || r.indexOf('[STUB]') === 0){
+      return 'This run used the stand-in generator in test mode, so no investigation report was produced.' +
+        (job.text ? ' Request: ' + job.text : '');
+    }
+    return r;
+  }
+
+  /* ---------- the incident report (paper card) ---------- */
+  function paperCard(h, moreText, animate){
+    var card = el('article', 'paper' + (animate ? ' enter' : ''));
+    var head = el('div', 'paper-head');
+    head.appendChild(el('span', 'paper-kicker', 'INCIDENT REPORT — PAST FAILURE'));
+    head.appendChild(el('span', 'paper-id', h.id || ''));
+    card.appendChild(head);
+    card.appendChild(el('div', 'paper-rule'));
+    function sect(label, text, cls, red){
+      var s = el('section', cls || '');
+      var h3 = el('h3', red ? 'red' : '', label);
+      s.appendChild(h3);
+      s.appendChild(el('p', cls === 'decision' ? 'paper-decision' : 'paper-body', text || ''));
+      return s;
+    }
+    card.appendChild(sect('WHAT HAPPENED', h.failure, ''));
+    card.appendChild(sect('LESSON', h.lesson, 'paper-sect'));
+    var dec = el('section', 'paper-sect');
+    dec.appendChild(el('h3', 'red', 'THIS TIME'));
+    dec.appendChild(el('p', 'paper-decision', h.decision_change || ''));
+    card.appendChild(dec);
+    var foot = el('div', 'paper-foot');
+    foot.appendChild(el('p', 'paper-more', moreText || 'Filed by the night desk.'));
+    var stamp = el('span', 'stamp', 'FLAGGED');
+    stamp.setAttribute('aria-hidden', 'true');
+    foot.appendChild(stamp);
+    card.appendChild(foot);
+    return card;
+  }
+  function renderFailure(job, animate){
+    var zone = $('failureZone');
+    zone.innerHTML = '';
+    if(!job){ zone.classList.add('hidden'); return; }
+    var hits = (job.memory && job.memory.hits) || [];
+    if(hits.length){
+      zone.classList.remove('hidden');
+      var more = hits.length > 1
+        ? 'Filed by the night desk. ' + (hits.length - 1) + ' more failure' +
+          (hits.length - 1 === 1 ? '' : 's') + ' on record — search them below.'
+        : 'Filed by the night desk.';
+      zone.appendChild(paperCard(hits[0], more, animate));
+    } else {
+      var md = (job.steps && job.steps.memory) || {};
+      if(md.status === 'done'){
+        zone.classList.remove('hidden');
+        zone.appendChild(el('p', 'none-line',
+          'No matching past failure in this run — proceeded on standard checks.'));
+      } else {
+        zone.classList.add('hidden');
+      }
+    }
+  }
+
+  /* ---------- shift log + report ---------- */
+  function renderSteps(job, visibleCount){
+    var box = $('logRows'); box.innerHTML = '';
+    var runningAssigned = false;
+    STEP_ORDER.forEach(function(k, i){
+      var d = (job.steps && job.steps[k]) || {status:'waiting', note:'', at:''};
+      var shown = d, disp = d.status || 'waiting';
+      if(visibleCount != null && i >= visibleCount){
+        shown = {status:'waiting', note:'', at:''}; disp = 'waiting';
+      } else if(job.status === 'working' && disp === 'waiting' && !runningAssigned){
+        disp = 'running'; runningAssigned = true;
+      }
+      var row = el('div', 'logrow');
+      row.setAttribute('data-run', disp);
+      row.appendChild(el('span', 'log-time', shown.at ? fmtClock(shown.at) : '—'));
+      row.appendChild(el('span', 'log-sym',
+        disp === 'done' ? '+' : (disp === 'running' ? '>' : (disp === 'failed' ? '×' : '·'))));
+      var main = el('div', '');
+      main.appendChild(el('span', 'log-name', STEP_LABEL[k]));
+      var note = disp === 'waiting' ? WAITING_NOTES[k] : cleanNote(k, shown);
+      if(note){
+        var n = el('span', 'log-note', note);
+        main.appendChild(n);
+      }
+      row.appendChild(main);
+      row.appendChild(el('span', 'log-status', STATUS_WORD[disp] || disp));
+      box.appendChild(row);
+    });
+    var nd = (job.steps && job.steps.notify) || null;
+    var nl = $('notifyLine');
+    if(!nd || nd.status === 'waiting') nl.textContent = '';
+    else if(nd.status === 'done') nl.textContent = 'Email · sent';
+    else nl.textContent = 'Email · not sent — notification is not connected';
+  }
+  function renderReport(job, hideReport){
+    var head = $('reportHead'), body = $('reportBody'), slot = $('testlogSlot');
+    head.innerHTML = '';
+    head.appendChild(el('span', 'sect-label', 'REPORT'));
+    body.innerHTML = ''; slot.innerHTML = '';
+    if(!job) return;
+    if(hideReport){
+      body.appendChild(el('p', 'report-body sub',
+        'The report is filed here when the investigation step lands.'));
+      return;
+    }
+    if(job.stage2){
+      head.appendChild(el('span', 'pass-chip' + (job.stage2.passed ? '' : ' fail'),
+        job.stage2.passed ? 'TESTS PASS' : 'TESTS FAILED'));
+    }
+    if(job.pr_url){
+      var a = el('a', 'pr-link', 'Draft pull request');
+      var m = /github\.com\/([^\/]+)\/([^\/]+)\/pull\/(\d+)/.exec(job.pr_url);
+      if(m) a.textContent = 'Draft PR #' + m[3] + ' — ' + m[2];
+      a.href = job.pr_url; a.target = '_blank'; a.rel = 'noopener';
+      head.appendChild(a);
+      head.appendChild(el('span', 'report-when',
+        'opened ' + fmtClock(job.finished_at || job.updated_at)));
+    }
+    if(!job.report){
+      body.appendChild(el('p', 'report-body sub',
+        'The report is filed here when the investigation step lands.'));
+    } else {
+      sanitizeReport(job).split(/\n{2,}/).forEach(function(para){
+        if(para.trim()) body.appendChild(el('p', 'report-body', para.trim()));
+      });
+    }
+    if(job.stage2 && job.stage2.log){
+      var lines = String(job.stage2.log).replace(/\s+$/, '').split('\n').slice(-6);
+      var pre = el('div', 'testlog');
+      pre.appendChild(document.createTextNode('$ python3 test_solution.py\n'));
+      lines.forEach(function(line, idx){
+        var span = null;
+        if(job.stage2.passed && /pass/i.test(line)) span = el('span', 'ok', line);
+        else if(!job.stage2.passed && /error|fail|assert/i.test(line)) span = el('span', 'bad', line);
+        pre.appendChild(span || document.createTextNode(line));
+        if(idx < lines.length - 1) pre.appendChild(document.createTextNode('\n'));
+      });
+      slot.appendChild(pre);
+    }
+  }
+  function renderJob(job, opts){
+    opts = opts || {};
+    if(!job){
+      $('log').classList.add('hidden');
+      renderFailure(null, false);
+      return;
+    }
+    $('log').classList.remove('hidden');
+    renderSteps(job, opts.visibleSteps);
+    if(!opts.keepFailure) renderFailure(job, opts.animateFailure);
+    renderReport(job, opts.hideReport);
+    $('logNote').textContent = job.status === 'working'
+      ? 'Live — the shift is running'
+      : ('Last shift — finished ' + fmtClock(job.finished_at || job.updated_at));
+  }
+
+  /* ---------- live run (judge layer, SSE) ---------- */
+  function stopTick(){ if(tickTimer){ clearInterval(tickTimer); tickTimer = null; } }
+  function startElapsedTicker(){
+    stopTick();
+    tickTimer = setInterval(function(){
+      var j = latestJob;
+      if(!j || j.status !== 'working'){ stopTick(); return; }
+      var started = new Date(j.started_at || j.created_at).getTime();
+      var updated = new Date(j.updated_at || j.created_at).getTime();
+      var elapsed = (updated - started) / 1000 +
+        Math.max(0, (Date.now() - lastMsgAt) / 1000);
+      $('gElapsed').textContent = fmtElapsed(elapsed);
+    }, 500);
+  }
+  function clearReturn(){
+    returnTimers.forEach(clearTimeout); returnTimers = [];
+  }
+  function startReturning(){
+    clearReturn();
+    setState('returning', 0.985);
+    closedAt = Date.now();
+    setSub('connection closed · 0s ago');
+    var iv = setInterval(function(){
+      var s = Math.floor((Date.now() - closedAt) / 1000);
+      if(document.body.getAttribute('data-state') !== 'returning'){
+        clearInterval(iv); return;
+      }
+      setSub('connection closed · ' + s + 's ago');
+      if(s >= 30){
+        clearInterval(iv);
+        setState('sleeping', 0.045,
+          'asleep · connection closed ' + s + 's ago · the Sprite idles into sleep on its own');
+        fetchStatus(false);
+      }
+    }, 500);
+    returnTimers.push(iv);
+  }
+  function finishLive(j){
+    if(es){ es.close(); es = null; }
+    stopTick();
+    if(j.duration_seconds != null) $('gElapsed').textContent = fmtElapsed(j.duration_seconds);
+    setState(j.status === 'done' ? 'done' : 'failed', j.status === 'done' ? 0.95 : arcForWorking(j));
+    returnTimers.push(setTimeout(function(){
+      if(latestJob && latestJob.id === j.id) startReturning();
+    }, 4000));
+  }
+  function watch(id){
+    if(es) es.close();
+    es = new EventSource('/api/jobs/' + id + '/events');
+    es.onmessage = function(e){
+      var j = JSON.parse(e.data);
+      latestJob = j; lastMsgAt = Date.now();
+      renderJob(j);
+      renderNote(j, true);
+      if(j.status === 'working'){
+        var wait = 900 - (performance.now() - wokeShownAt);
+        if(wait > 0){
+          setTimeout(function(){
+            if(latestJob && latestJob.id === id && latestJob.status === 'working'){
+              setState('working', arcForWorking(j)); startElapsedTicker();
+            }
+          }, wait);
+        } else { setState('working', arcForWorking(j)); startElapsedTicker(); }
+      }
+      if(j.status === 'done' || j.status === 'failed') finishLive(j);
+    };
+    es.onerror = function(){
+      if(latestJob && (latestJob.status === 'done' || latestJob.status === 'failed')) return;
+      if(es){ es.close(); es = null; }
+    };
+  }
+  function setJudgeBusy(busy, label){
+    document.querySelectorAll('.preset').forEach(function(b){ b.disabled = busy; });
+    var send = $('send');
+    send.disabled = busy;
+    if(label) send.textContent = label;
+  }
+  async function submitJob(text){
+    var err = $('send-err'); err.style.display = 'none';
+    clearReturn(); stopTick();
+    setJudgeBusy(true, 'Handing over…');
+    var t0 = performance.now();
+    try {
+      var r = await fetch('/api/jobs', {method:'POST',
+        headers:{'Content-Type':'application/json', 'X-Judge-Token':token},
+        body: JSON.stringify({text:text})});
+      var j = await r.json();
+      if(!j.job) throw new Error(j.error || 'rejected');
+      latestJob = j.job;
+      wokeShownAt = performance.now();
+      var secs = (performance.now() - t0) / 1000;
+      $('gWake').textContent = (Math.round(secs * 10) / 10) + 's';
+      $('gWake').classList.add('hot');
+      $('gElapsed').textContent = '00:00';
+      renderNote(j.job, true);
+      setState('woke', 0.16, 'responded in ' + dur(secs) + ' · measured in this browser');
+      renderJob(j.job);
+      watch(j.job.id);
+    } catch(e) {
+      err.textContent = e.message || 'The shift could not take the note.';
+      err.style.display = 'block';
+      setState('sleeping', 0.045, sleepSubLine());
+    } finally {
+      setJudgeBusy(false, 'Hand to the night shift');
+    }
+  }
+
+  /* ---------- recorded replay (public layer) ---------- */
+  function clearReplay(){ replayTimers.forEach(clearTimeout); replayTimers = []; }
+  function startReplay(){
+    var job = latestJob;
+    if(!job || replaying) return;
+    replaying = true;
+    clearReplay(); clearReturn(); stopTick();
+    if(es){ es.close(); es = null; }
+    $('replayBtn').disabled = true;
+    $('replayCap').textContent = 'Recorded run — replaying.';
+    var at = function(k){
+      var d = job.steps && job.steps[k];
+      return d && d.at ? new Date(d.at).getTime() : null;
+    };
+    var gaps = [], prev = new Date(job.created_at).getTime();
+    STEP_ORDER.forEach(function(k){
+      var t = at(k);
+      var g = t ? (t - prev) / 1000 : 1.2;
+      g = Math.min(2.2, Math.max(0.8, g));
+      gaps.push(g); if(t) prev = t;
+    });
+    renderNote(job, true);
+    setState('sleeping', 0.045, 'recorded run · about to wake');
+    renderJob(job, {visibleSteps: 0, hideReport: true});
+    $('failureZone').innerHTML = '';
+    $('failureZone').classList.add('hidden');
+    $('gElapsed').textContent = '—';
+    var t = 700;
+    replayTimers.push(setTimeout(function(){
+      setState('woke', 0.16, 'recorded · the run took ' + dur(job.duration_seconds) +
+        ' · started ' + fmtClock(job.created_at));
+    }, t));
+    STEP_ORDER.forEach(function(k, i){
+      t += gaps[i] * 1000;
+      replayTimers.push(setTimeout(function(){
+        if(i === 0) setState('working', 0.30 + 0.60 * (i + 1) / STEP_ORDER.length);
+        else setArc(0.30 + 0.60 * (i + 1) / STEP_ORDER.length, true);
+        renderJob(job, {visibleSteps: i + 1, hideReport: true,
+          keepFailure: k !== 'memory', animateFailure: k === 'memory'});
+        $('logNote').textContent = 'Recorded run — replaying';
+      }, t));
+    });
+    t += 900;
+    replayTimers.push(setTimeout(function(){
+      renderJob(job);
+      renderNote(job, false);
+      if(job.duration_seconds != null) $('gElapsed').textContent = fmtElapsed(job.duration_seconds);
+      setState(job.status === 'done' ? 'done' : 'failed', 0.95,
+        'recorded · finished ' + fmtClock(job.finished_at || job.updated_at) +
+        ' · took ' + dur(job.duration_seconds));
+    }, t));
+    t += 2200;
+    replayTimers.push(setTimeout(function(){
+      setState('returning', 0.985, 'recorded · connection closed');
+    }, t));
+    t += 1400;
+    replayTimers.push(setTimeout(function(){
+      setState('sleeping', 0.045, sleepSubLine());
+      renderNote(job, false);
+      $('replayCap').textContent = 'Recorded run — replay finished.';
+      $('replayBtn').disabled = false;
+      replaying = false;
+    }, t));
+  }
+
+  /* ---------- quota / presets / chips ---------- */
+  function renderQuota(){
+    if(layer !== 'judge' || !countersData) return;
+    var d = new Date();
+    var key = d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+    var today = (countersData.days && countersData.days[key]) || 0;
+    var leftToday = Math.max(0, 20 - today);
+    var leftTotal = Math.max(0, 100 - (countersData.total || 0));
+    $('quotaToday').textContent = leftToday;
+    $('quotaTotal').textContent = leftTotal;
+    $('meterToday').style.width = (leftToday / 20 * 100) + '%';
+    $('meterTotal').style.width = (leftTotal / 100 * 100) + '%';
+    if(leftToday <= 0 || leftTotal <= 0)
+      document.querySelectorAll('.preset').forEach(function(b){ b.disabled = true; });
+  }
+  function buildPresets(){
+    var box = $('presets');
+    PRESETS.forEach(function(p){
+      var b = el('button', 'preset');
+      b.type = 'button';
+      b.appendChild(el('span', 'preset-key', p.key));
+      var main = el('span', 'preset-main');
+      main.appendChild(el('span', 'preset-title', p.title));
+      main.appendChild(el('span', 'preset-desc', p.sub));
+      b.appendChild(main);
+      b.addEventListener('click', function(){
+        document.querySelectorAll('.preset').forEach(function(x){ x.classList.remove('running'); });
+        b.classList.add('running');
+        submitJob(p.text);
+      });
+      box.appendChild(b);
+    });
+  }
+  function buildChips(){
+    var box = $('chips');
+    CHIPS.forEach(function(c){
+      var b = el('button', 'chipbtn', 'Try: ' + c);
+      b.type = 'button';
+      b.addEventListener('click', function(){
+        $('memInput').value = c; doSearch();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------- memory search ---------- */
+  async function doSearch(){
+    var q = $('memInput').value;
+    var btn = $('searchBtn'), err = $('search-err'), results = $('memResults');
+    err.style.display = 'none';
+    btn.disabled = true; btn.textContent = 'Searching…';
+    try {
+      var r = await fetch('/api/memory/search?q=' + encodeURIComponent(q));
+      var j = await r.json();
+      results.innerHTML = '';
+      if(j.hits && j.hits.length){
+        results.appendChild(paperCard(j.hits[0],
+          'Filed by the night desk.', true));
+        if(j.hits.length > 1){
+          var rest = el('div', 'mem-rest');
+          j.hits.slice(1).forEach(function(h){
+            var row = el('div', 'mem-row');
+            var title = el('p', 'mem-row-title',
+              (h.failure || '').split('。')[0] + ((h.failure || '').indexOf('。') >= 0 ? '。' : ''));
+            var idSpan = el('span', 'mono', h.id || '');
+            title.appendChild(idSpan);
+            row.appendChild(title);
+            row.appendChild(el('p', '', h.lesson || ''));
+            rest.appendChild(row);
+          });
+          results.appendChild(rest);
+        }
+      } else {
+        results.appendChild(el('p', 'mem-none', 'No matching failure memory.'));
+      }
+    } catch(e) {
+      err.textContent = 'Search failed — try again.';
+      err.style.display = 'block';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Search memory';
+    }
+  }
+
+  /* ---------- status / init ---------- */
+  async function fetchStatus(rerender){
+    var r = await fetch('/api/status');
+    var j = await r.json();
     latestJob = j.job; spriteInfoData = j.sprite; countersData = j.counters;
     if(j.memory){
-      $('mem-count').textContent = j.memory.count + ' failure ' +
+      $('memCount').textContent = j.memory.count + ' failure ' +
         (j.memory.count === 1 ? 'memory' : 'memories') + ' on record' +
-        (j.memory.sample ? ' · sample set' : '');
+        (j.memory.sample ? ' — sample set' : '') +
+        '. Search them the way the shift does.';
     }
     renderQuota();
-    if(latestJob) renderJob(latestJob);
-    if(latestJob && (latestJob.status === 'queued' || latestJob.status === 'working')){
-      wokeShownAt = performance.now() - 2000;
-      setDesk(latestJob.status === 'queued' ? 'woke' : 'working');
-      lastMsgAt = Date.now();
-      if(latestJob.status === 'working') startElapsedTicker();
-      watch(latestJob.id);
-    } else {
-      setDesk('sleeping'); setSub(sleepSubLine());
-      if(layer === 'public' && latestJob)
-        replayTimers.push(setTimeout(startReplay, 900));
+    renderGaugesStatic();
+    if(rerender && latestJob){
+      renderJob(latestJob);
+      renderNote(latestJob, false);
     }
-  } catch(e) {
-    setDesk('sleeping');
   }
-}
-$('send').onclick = () => {
-  const text = $('req').value.trim();
-  if(text) submitJob(text);
-};
-$('search').onclick = doSearch;
-$('q').addEventListener('keydown', e => { if(e.key === 'Enter') doSearch(); });
-$('replay-btn').onclick = startReplay;
-init();
-</script></body></html>
+  async function init(){
+    buildChips();
+    if(layer === 'judge'){
+      $('slotPublic').classList.add('hidden');
+      $('slotJudge').classList.remove('hidden');
+      $('badge').textContent = 'LIVE';
+      $('layerNote').textContent = 'Live layer — the full pipeline runs on this Sprite, inside a fixed run budget.';
+      buildPresets();
+    }
+    drawArc();
+    try {
+      await fetchStatus(true);
+      if(latestJob && (latestJob.status === 'queued' || latestJob.status === 'working')){
+        wokeShownAt = performance.now() - 2000;
+        lastMsgAt = Date.now();
+        renderNote(latestJob, true);
+        setState(latestJob.status === 'queued' ? 'woke' : 'working',
+          latestJob.status === 'queued' ? 0.16 : arcForWorking(latestJob));
+        if(latestJob.status === 'working') startElapsedTicker();
+        watch(latestJob.id);
+      } else {
+        setState('sleeping', 0.045, sleepSubLine());
+        if(latestJob) renderNote(latestJob, false);
+        if(layer === 'public' && latestJob)
+          replayTimers.push(setTimeout(startReplay, 900));
+      }
+    } catch(e) {
+      setState('sleeping', 0.045);
+    }
+  }
+  $('send').addEventListener('click', function(){
+    var text = $('req').value.trim();
+    if(text) submitJob(text);
+  });
+  $('memForm').addEventListener('submit', function(e){
+    e.preventDefault(); doSearch();
+  });
+  $('replayBtn').addEventListener('click', startReplay);
+  init();
+})();
+</script>
+</body>
+</html>
 """
+
+
+FONT_FILES = {
+    "Satoshi-400.woff2", "Satoshi-500.woff2", "Satoshi-700.woff2",
+    "Satoshi-900.woff2", "ClashDisplay-500.woff2", "ClashDisplay-600.woff2",
+    "ClashDisplay-700.woff2", "JetBrainsMono.woff2",
+}
 
 
 # ----------------------------------------------------------------- HTTP ----
@@ -1420,7 +1855,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         from urllib.parse import urlparse, parse_qs
         u = urlparse(self.path)
-        if u.path == "/":
+        if u.path.startswith("/fonts/"):
+            name = u.path[len("/fonts/"):]
+            fp = APP_DIR / "fonts" / name
+            if name in FONT_FILES and fp.exists():
+                body = fp.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "font/woff2")
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self._json({"error": "not found"}, 404)
+        elif u.path == "/":
             body = PAGE.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
